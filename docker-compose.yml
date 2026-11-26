@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: amazoo
+      POSTGRES_PASSWORD: amazoo_prod_change_me
+      POSTGRES_DB: amazoo
+    ports:
+      - '5432:5432'
+    volumes:
+      - amazoo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U amazoo -d amazoo']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  amazoo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    environment:
+      APP_MODE: production
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      DATABASE_URL: postgresql://amazoo:amazoo_prod_change_me@postgres:5432/amazoo
+      SESSION_SECRET: replace-with-64-char-random-hex-in-production
+      SECRETS_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    volumes:
+      - amazoo_uploads:/app/public/uploads
+
+volumes:
+  amazoo_pgdata:
+  amazoo_uploads:
