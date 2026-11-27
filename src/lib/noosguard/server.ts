@@ -24,6 +24,40 @@ export type NoosIdApproval =
   | { linked: false }
   | { linked: true; approvalId: string; approveUrl: string; qrUrl: string; expiresAt: string };
 
+export interface RiskSession {
+  id: string;
+  order_ref: string;
+  payment_ref: string | null;
+  amount_cents: number;
+  currency: string;
+  customer_ref: string;
+  verdict: 'ALLOW' | 'HOLD' | 'DENY' | null;
+  reasons: string[];
+  review_status: 'PENDING' | 'RELEASED' | 'REJECTED' | null;
+  approval_method: string | null;
+  card_bin: string | null;
+  card_last4: string | null;
+  card_brand: string | null;
+  card_issuer: string | null;
+  created_at: string;
+  decided_at: string | null;
+  risk: number | null;
+}
+
+export interface RiskOverview {
+  livemode: boolean;
+  generatedAt: string;
+  totals: Record<'sessions' | 'allow' | 'hold' | 'deny' | 'pending_review' | 'allowed_cents' | 'stopped_cents', number>;
+  protections: Record<'pulse_blocks' | 'open_alerts' | 'blocked_cards' | 'blocked_devices' | 'playbook_runs' | 'noosid_customers', number>;
+  series: Array<{ bucket: string; allow: number; hold: number; deny: number }>;
+  reviewQueue: RiskSession[];
+  recent: RiskSession[];
+  alerts: Array<{ id: string; page: string; kind: string; severity: string; detail: Record<string, unknown>; created_at: string }>;
+  model: { version: string; promoted_at: string; auc: number } | null;
+  policies: Array<{ kind: string; params: Record<string, unknown>; activeUntil?: string; active_until?: string }>;
+  labRuns: Array<{ id: string; scenario: string; status: string; stats: Record<string, number>; started_at: string }>;
+}
+
 export class NoosGuardError extends Error {
   constructor(
     public status: number,
@@ -39,8 +73,30 @@ function config() {
   return {
     url: (process.env.NOOSGUARD_URL || '').replace(/\/$/, ''),
     key: process.env.NOOSGUARD_API_KEY || '',
+    /** Optional Test-mode key: lets the admin risk panel show Sandbox Lab traffic. */
+    testKey: process.env.NOOSGUARD_TEST_API_KEY || '',
     webhookSecret: process.env.NOOSGUARD_WEBHOOK_SECRET || '',
   };
+}
+
+export type NgMode = 'live' | 'test';
+
+/** Which keys the admin panel can use. The checkout always uses NOOSGUARD_API_KEY. */
+export function noosguardModes(): NgMode[] {
+  const c = config();
+  const modes: NgMode[] = [];
+  if (c.url && c.key) modes.push(c.key.startsWith('ngk_live_') ? 'live' : 'test');
+  if (c.url && c.testKey && !modes.includes('test')) modes.push('test');
+  return modes;
+}
+
+function keyFor(mode?: NgMode) {
+  const c = config();
+  if (!mode) return c.key;
+  const primaryMode: NgMode = c.key.startsWith('ngk_live_') ? 'live' : 'test';
+  if (mode === primaryMode) return c.key;
+  if (mode === 'test' && c.testKey) return c.testKey;
+  throw new NoosGuardError(400, 'mode_unavailable', `No NoosGuard ${mode} key is configured for this store.`);
 }
 
 export function noosguardEnabled(): boolean {
@@ -48,12 +104,13 @@ export function noosguardEnabled(): boolean {
   return Boolean(c.url && c.key);
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, idempotencyKey?: string, mode?: NgMode): Promise<T> {
   const c = config();
+  const key = keyFor(mode);
   const res = await fetch(`${c.url}/v1${path}`, {
     method,
     headers: {
-      authorization: `Bearer ${c.key}`,
+      authorization: `Bearer ${key}`,
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
     },
@@ -62,7 +119,13 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, ide
     signal: AbortSignal.timeout(8000),
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: { error?: { code?: string; message?: string; details?: unknown } } & Record<string, unknown> = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    // A proxy error page or an older NoosGuard without this endpoint.
+    throw new NoosGuardError(res.ok ? 502 : res.status, 'bad_response', `NoosGuard returned a non-JSON response (HTTP ${res.status}).`);
+  }
   if (!res.ok) {
     const err = data?.error ?? {};
     throw new NoosGuardError(res.status, err.code ?? 'noosguard_error', err.message ?? `NoosGuard HTTP ${res.status}`, err.details);
@@ -92,6 +155,9 @@ export const noosguard = {
   /** One-time code the shopper scans with the NoosID app to link this account. */
   createLinkCode: (customerRef: string) =>
     call<{ code: string; url: string; qrUrl: string; expiresAt: string }>('POST', '/noosid/link-codes', { customerRef }),
+  riskOverview: (mode: NgMode) => call<RiskOverview>('GET', '/risk/overview', undefined, undefined, mode),
+  merchantDecision: (sessionId: string, decision: 'release' | 'reject', note: string | undefined, mode: NgMode, idempotencyKey: string) =>
+    call<NoosGuardSession>('POST', `/sessions/${encodeURIComponent(sessionId)}/merchant-decision`, { decision, note }, idempotencyKey, mode),
   noosidStatus: (customerRef: string) => call<{ linked: boolean }>('GET', `/noosid/customers/${encodeURIComponent(customerRef)}`),
   getSession: (id: string) => call<NoosGuardSession>('GET', `/sessions/${encodeURIComponent(id)}`),
   enroll: (customerRef: string, publicJwk: unknown, userAgent?: string) =>

@@ -23,6 +23,7 @@ import {
   Search,
   Settings,
   Shield,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Tag,
@@ -59,6 +60,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/brands', label: 'Brands', icon: Award, permission: 'brands:manage' },
   { href: '/admin/customers', label: 'Customers', icon: Users, permission: 'customers:read' },
   { href: '/admin/payments', label: 'Payments', icon: CreditCard, permission: 'payments:read' },
+  { href: '/admin/risk', label: 'Fraud & risk', icon: ShieldCheck, permission: 'payments:read' },
   { href: '/admin/promotions', label: 'Promotions', icon: Tag, permission: 'promotions:manage' },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3, permission: 'analytics:read' },
   { href: '/admin/notifications', label: 'Notifications', icon: Bell, permission: 'notifications:read' },
@@ -86,7 +88,8 @@ export function AdminShell({
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [connectionState, setConnectionState] = useState<'LIVE' | 'POLLING' | 'PAUSED'>('LIVE');
-  const [lastSyncedAt, setLastSyncedAt] = useState<string>(new Date().toISOString());
+  // Empty until the first client-side sync, so server and client render the same markup.
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const [globalSearch, setGlobalSearch] = useState('');
 
   const pausedRef = useRef(false);
@@ -351,7 +354,7 @@ export function AdminShell({
               />
               <span className="font-bold text-slate-700">{connectionState}</span>
               <span className="hidden text-slate-400 xl:inline">
-                · {new Date(lastSyncedAt).toLocaleTimeString()}
+                {lastSyncedAt ? `· ${new Date(lastSyncedAt).toLocaleTimeString()}` : ''}
               </span>
               <button
                 type="button"
