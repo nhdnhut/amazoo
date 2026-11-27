@@ -17,6 +17,7 @@ import { formatMoney } from '@/lib/format';
 import { MastercardBadge, NapasBadge, VisaBadge } from '@/components/ui/payment-logos';
 import {
   CardTestingSimulator,
+  NoosIdLinkButton,
   NoosGuardDialog,
   NoosGuardPanel,
   NoosGuardScripts,
@@ -786,6 +787,7 @@ function CardGatewayInner() {
                   <AlertTriangle className="h-3.5 w-3.5 text-[#C45500]" />
                   Simulate Gateway Error (5xx)
                 </button>
+                <NoosIdLinkButton paymentId={params.paymentId} />
                 <CardTestingSimulator paymentId={params.paymentId} />
                 <div className="mt-2.5 flex items-center justify-between text-[11px]">
                   <Link

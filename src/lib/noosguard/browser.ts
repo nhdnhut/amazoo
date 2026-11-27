@@ -25,6 +25,7 @@ export interface NgSession {
   reasons: string[];
   pulse: { verdict: 'ALLOW' | 'CHALLENGE' | 'BLOCK'; reasons: string[] } | null;
   device: { enrolled: boolean; thumbprint?: string };
+  noosid: { linked: false } | { linked: true; approvalId: string; approveUrl: string; qrUrl: string; expiresAt: string };
   amountCents: number;
   currency: string;
 }
@@ -93,4 +94,20 @@ export async function signAndDecide(session: NgSession, action: 'approve' | 'den
     action,
     signature,
   });
+}
+
+/** Polls the verdict of a session the customer approves in the NoosID app. */
+export async function waitForAppDecision(sessionId: string, signal: AbortSignal, intervalMs = 2000) {
+  while (!signal.aborted) {
+    const res = await fetch(`/api/noosguard/status?sessionId=${encodeURIComponent(sessionId)}`, { cache: 'no-store', signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new NgClientError(data.code || 'error', data.error || `Request failed (${res.status})`);
+    if (data.verdict) return data as { verdict: 'ALLOW' | 'HOLD' | 'DENY'; reasons: string[] };
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new NgClientError('cancelled', 'Payment cancelled.');
+}
+
+export function createNoosIdLink(paymentId: string) {
+  return post<{ code: string; url: string; qrUrl: string; expiresAt: string }>('/api/noosguard/link', { paymentId });
 }

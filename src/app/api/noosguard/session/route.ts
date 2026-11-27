@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
       reasons: out.session.reasons,
       pulse: out.pulse,
       device: out.device,
+      noosid: out.noosid ?? { linked: false },
       amountCents: payment.amountCents,
       currency: payment.currency,
     });

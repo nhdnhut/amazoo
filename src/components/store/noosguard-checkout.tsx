@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
-import { Check, Fingerprint, Loader2, ShieldAlert, ShieldCheck, Smartphone, X } from 'lucide-react';
+import { Check, Fingerprint, KeyRound, Link2, Loader2, QrCode, ShieldAlert, ShieldCheck, Smartphone, X } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
 import {
+  createNoosIdLink,
   ensureEnrolled,
   NgClientError,
   noosguardBrowserEnabled,
@@ -12,6 +13,7 @@ import {
   NOOSGUARD_PUBLIC_URL,
   openSession,
   signAndDecide,
+  waitForAppDecision,
   type NgSession,
 } from '@/lib/noosguard/browser';
 
@@ -28,9 +30,10 @@ interface FlowState {
   verdict: StepState;
   note: string | null;
   thumbprint: string | null;
+  via: 'device' | 'app';
 }
 
-const INITIAL: FlowState = { pulse: 'todo', key: 'todo', sign: 'todo', verdict: 'todo', note: null, thumbprint: null };
+const INITIAL: FlowState = { pulse: 'todo', key: 'todo', sign: 'todo', verdict: 'todo', note: null, thumbprint: null, via: 'device' };
 
 export interface ProtectResult {
   sessionId: string;
@@ -38,9 +41,12 @@ export interface ProtectResult {
   reasons: string[];
 }
 
+type AppApproval = Extract<NgSession['noosid'], { linked: true }>;
+
 type Prompt =
   | { kind: 'confirm'; session: NgSession; resolve: (action: 'approve' | 'deny') => void }
-  | { kind: 'conflict'; resolve: (replace: boolean) => void };
+  | { kind: 'conflict'; resolve: (replace: boolean) => void }
+  | { kind: 'app'; session: NgSession; approval: AppApproval; cancel: () => void };
 
 export function NoosGuardScripts({ page }: { page: string }) {
   // Sandbox demo for NoosShield: ?demo_skimmer=1 injects a script from a foreign,
@@ -84,6 +90,28 @@ export function useNoosGuard() {
         setFlow((f) => ({ ...f, pulse: 'bad', verdict: 'bad', note: session.reasons.join(' · ') }));
         return { sessionId: session.sessionId, verdict: 'DENY', reasons: session.reasons };
       }
+      // Linked NoosID: the shopper approves with a passkey in the NoosID app
+      // (QR on this screen, or the approvals list on their phone).
+      if (session.noosid?.linked) {
+        const approval = session.noosid;
+        setFlow((f) => ({ ...f, pulse: pulse === 'CHALLENGE' ? 'warn' : 'ok', key: 'ok', sign: 'run', via: 'app' }));
+        const controller = new AbortController();
+        setPrompt({ kind: 'app', session, approval, cancel: () => controller.abort() });
+        let decision;
+        try {
+          decision = await waitForAppDecision(session.sessionId, controller.signal);
+        } finally {
+          setPrompt(null);
+        }
+        setFlow((f) => ({
+          ...f,
+          sign: decision.verdict === 'DENY' ? 'warn' : 'ok',
+          verdict: decision.verdict === 'ALLOW' ? 'ok' : decision.verdict === 'HOLD' ? 'warn' : 'bad',
+          note: decision.reasons.join(' · '),
+        }));
+        return { sessionId: session.sessionId, verdict: decision.verdict, reasons: decision.reasons };
+      }
+
       setFlow((f) => ({ ...f, pulse: pulse === 'CHALLENGE' ? 'warn' : 'ok', key: 'run' }));
 
       let enrolled;
@@ -138,12 +166,20 @@ function StepIcon({ state }: { state: StepState }) {
 
 export function NoosGuardPanel({ flow }: { flow: FlowState }) {
   if (!noosguardBrowserEnabled) return null;
-  const steps: Array<[keyof FlowState, string]> = [
-    ['pulse', 'NoosPulse velocity check'],
-    ['key', 'NoosID device key (non-extractable P-256)'],
-    ['sign', 'Signed on this device (10-field payload)'],
-    ['verdict', 'NoosGuard decision'],
-  ];
+  const steps: Array<[keyof FlowState, string]> =
+    flow.via === 'app'
+      ? [
+          ['pulse', 'NoosPulse velocity check'],
+          ['key', 'Linked NoosID account'],
+          ['sign', 'Passkey approval in the NoosID app'],
+          ['verdict', 'NoosGuard decision'],
+        ]
+      : [
+          ['pulse', 'NoosPulse velocity check'],
+          ['key', 'NoosID device key (non-extractable P-256)'],
+          ['sign', 'Signed on this device (10-field payload)'],
+          ['verdict', 'NoosGuard decision'],
+        ];
   return (
     <div className="rounded-lg border border-[#D5D9D9] bg-[#F7FAFA] px-4 py-3 text-xs text-[#0F1111]" aria-live="polite">
       <p className="mb-2 flex items-center gap-1.5 font-bold">
@@ -171,7 +207,50 @@ export function NoosGuardDialog({ prompt }: { prompt: Prompt | null }) {
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="ng-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="w-full max-w-sm rounded-xl border border-[#D5D9D9] bg-white p-5 shadow-xl">
-        {prompt.kind === 'confirm' ? (
+        {prompt.kind === 'app' ? (
+          <>
+            <div className="flex items-center gap-2 text-[#007185]">
+              <KeyRound className="h-5 w-5" aria-hidden="true" />
+              <span className="text-[11px] font-bold uppercase tracking-wide">NoosID app · passkey</span>
+            </div>
+            <h2 id="ng-dialog-title" className="mt-2 text-lg font-bold text-[#0F1111]">
+              Approve {formatMoney(prompt.session.amountCents)} in NoosID
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#565959]">
+              Open NoosID on your phone — the request is waiting there — or scan this code. Your passkey signs this exact amount
+              and shop.
+            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={prompt.approval.qrUrl}
+              alt="QR code to approve this payment in NoosID"
+              width={176}
+              height={176}
+              className="mx-auto mt-3 h-44 w-44 rounded border border-[#E7E7E7] bg-white p-1"
+            />
+            <p className="mt-3 flex items-center justify-center gap-2 text-xs text-[#565959]" role="status">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              Waiting for your approval…
+            </p>
+            <div className="mt-4 flex gap-2">
+              <a
+                href={prompt.approval.approveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 rounded-full border border-[#FCD200] bg-[#FFD814] py-2 text-center text-[13px] font-medium text-[#0F1111] hover:bg-[#F7CA00]"
+              >
+                Open on this device
+              </a>
+              <button
+                type="button"
+                onClick={prompt.cancel}
+                className="flex-1 rounded-full border border-[#D5D9D9] bg-white py-2 text-[13px] font-medium text-[#0F1111] hover:bg-[#F7F8F8]"
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : prompt.kind === 'confirm' ? (
           <>
             <div className="flex items-center gap-2 text-[#007185]">
               <Fingerprint className="h-5 w-5" aria-hidden="true" />
@@ -237,6 +316,53 @@ export function NoosGuardDialog({ prompt }: { prompt: Prompt | null }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Lets a signed-in shopper link the NoosID app: payments then wait for a
+    passkey approval there instead of this browser's device key. */
+export function NoosIdLinkButton({ paymentId }: { paymentId: string }) {
+  const [link, setLink] = useState<{ code: string; url: string; qrUrl: string; expiresAt: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!noosguardBrowserEnabled) return null;
+  return (
+    <div className="mt-2.5">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            setLink(await createNoosIdLink(paymentId));
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#D5D9D9] bg-white px-3 py-2 text-xs font-medium text-[#0F1111] shadow-2xs transition hover:bg-[#F7FAFA] disabled:opacity-50"
+      >
+        <Link2 className="h-3.5 w-3.5 text-[#007185]" aria-hidden="true" />
+        {busy ? 'Creating link code…' : 'Approve payments with the NoosID app'}
+      </button>
+      {error && <p className="mt-1.5 text-[11px] text-[#B12704]">{error}</p>}
+      {link && (
+        <div className="mt-2 rounded-lg border border-[#D5D9D9] bg-[#F7FAFA] p-3 text-center text-xs">
+          <p className="flex items-center justify-center gap-1.5 font-bold">
+            <QrCode className="h-4 w-4" aria-hidden="true" /> Scan with your phone
+          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={link.qrUrl} alt="QR code to link NoosID" width={160} height={160} className="mx-auto mt-2 h-40 w-40 rounded bg-white p-1" />
+          <p className="mt-2 font-mono text-[13px] tracking-wider">{link.code}</p>
+          <a href={link.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[#007185] hover:underline">
+            Open NoosID on this device
+          </a>
+          <p className="mt-1 text-[10.5px] text-[#565959]">Valid for 10 minutes · single use</p>
+        </div>
+      )}
     </div>
   );
 }

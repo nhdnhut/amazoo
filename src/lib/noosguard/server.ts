@@ -18,6 +18,12 @@ export interface NoosGuardSession {
   canonical: { approve: string; deny: string };
 }
 
+/** Present when the customer linked NoosID: the payment waits for a passkey
+    approval in the NoosID app (QR on desktop, notification list on the phone). */
+export type NoosIdApproval =
+  | { linked: false }
+  | { linked: true; approvalId: string; approveUrl: string; qrUrl: string; expiresAt: string };
+
 export class NoosGuardError extends Error {
   constructor(
     public status: number,
@@ -81,7 +87,12 @@ export const noosguard = {
       session: NoosGuardSession;
       device: { enrolled: boolean; thumbprint?: string };
       pulse: { verdict: 'ALLOW' | 'CHALLENGE' | 'BLOCK'; reasons: string[] } | null;
+      noosid: NoosIdApproval;
     }>('POST', '/sessions', { ...input, merchantLabel: 'Amazoo' }, idempotencyKey),
+  /** One-time code the shopper scans with the NoosID app to link this account. */
+  createLinkCode: (customerRef: string) =>
+    call<{ code: string; url: string; qrUrl: string; expiresAt: string }>('POST', '/noosid/link-codes', { customerRef }),
+  noosidStatus: (customerRef: string) => call<{ linked: boolean }>('GET', `/noosid/customers/${encodeURIComponent(customerRef)}`),
   getSession: (id: string) => call<NoosGuardSession>('GET', `/sessions/${encodeURIComponent(id)}`),
   enroll: (customerRef: string, publicJwk: unknown, userAgent?: string) =>
     call<{ deviceId: string; thumbprint: string; alreadyEnrolled: boolean }>('POST', '/devices/enroll', {
