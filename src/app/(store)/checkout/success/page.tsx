@@ -62,6 +62,7 @@ function CheckoutSuccessInner() {
   const sp = useSearchParams();
   const orderId = sp.get('orderId');
   const token = sp.get('token');
+  const underReview = sp.get('review') === '1';
   const { notify, user } = useStore();
 
   const [data, setData] = useState<ConfirmationData | null>(null);
@@ -171,6 +172,16 @@ function CheckoutSuccessInner() {
           </div>
         </div>
       </div>
+
+      {underReview && order.paymentStatus !== 'PAID' && order.paymentStatus !== 'FAILED' && (
+        <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+          <p className="font-bold">Your payment is being reviewed</p>
+          <p className="mt-1 leading-relaxed">
+            NoosGuard held this payment for a quick human check before it is charged. You will see the payment status update
+            here once the Amazoo team releases it — no action is needed from you.
+          </p>
+        </div>
+      )}
 
       {/* PayQR Payment Panel */}
       {payment && isPayQr && payment.status !== 'PAID' && (

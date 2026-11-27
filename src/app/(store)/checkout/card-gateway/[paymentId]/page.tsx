@@ -15,6 +15,14 @@ import {
 } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
 import { MastercardBadge, NapasBadge, VisaBadge } from '@/components/ui/payment-logos';
+import {
+  CardTestingSimulator,
+  NoosGuardDialog,
+  NoosGuardPanel,
+  NoosGuardScripts,
+  useNoosGuard,
+} from '@/components/store/noosguard-checkout';
+import { deviceRef, noosguardBrowserEnabled } from '@/lib/noosguard/browser';
 
 type CardBrand = 'VISA' | 'MASTERCARD' | 'NAPAS';
 
@@ -135,6 +143,7 @@ function CardGatewayInner() {
   const [sameAsShipping, setSameAsShipping] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ng = useNoosGuard();
 
   useEffect(() => {
     if (!orderId) return;
@@ -190,7 +199,7 @@ function CardGatewayInner() {
     }
   };
 
-  const submitAuthorization = async (outcome: 'PAID' | 'FAILED') => {
+  const submitAuthorization = async (outcome: 'PAID' | 'FAILED' | 'GATEWAY_ERROR') => {
     const cleanDigits = cardNumber.replace(/\D/g, '');
     if (outcome === 'PAID') {
       if (cleanDigits.length < 12) {
@@ -211,6 +220,20 @@ function CardGatewayInner() {
     setError(null);
 
     const last4 = cleanDigits.slice(-4).padStart(4, '0');
+
+    // NoosGuard: velocity check, device key, signed approval, verdict.
+    let noosguardSessionId: string | undefined;
+    if (outcome === 'PAID' && noosguardBrowserEnabled) {
+      try {
+        const result = await ng.protect(params.paymentId, cleanDigits);
+        noosguardSessionId = result.sessionId;
+      } catch (err) {
+        setBusy(false);
+        setError(err instanceof Error ? err.message : 'NoosGuard verification failed.');
+        return;
+      }
+    }
+
     try {
       const res = await fetch(`/api/payments/sandbox/${params.paymentId}/complete`, {
         method: 'POST',
@@ -219,7 +242,10 @@ function CardGatewayInner() {
           outcome,
           cardBrand: detectedBrand,
           last4,
+          cardBin: cleanDigits.length >= 6 ? cleanDigits.slice(0, 6) : undefined,
           cardholderName,
+          deviceRef: noosguardBrowserEnabled ? deviceRef() : undefined,
+          noosguardSessionId,
         }),
       });
       const data = await res.json();
@@ -227,6 +253,20 @@ function CardGatewayInner() {
 
       if (!res.ok) {
         setError(data.error || 'Card authorization failed.');
+        return;
+      }
+
+      if (data.held) {
+        router.push(
+          `/checkout/success?orderId=${encodeURIComponent(data.orderId)}&token=${encodeURIComponent(
+            data.receiptToken
+          )}&review=1`
+        );
+        return;
+      }
+
+      if (outcome === 'PAID' && data.verdict && data.verdict !== 'ALLOW') {
+        setError(`NoosGuard declined this payment (${data.verdict}). No charge was made.`);
         return;
       }
 
@@ -248,6 +288,8 @@ function CardGatewayInner() {
 
   return (
     <div className="min-h-screen bg-[#EAEDED] pb-14 text-[#0F1111]">
+      <NoosGuardScripts page="/checkout/card-gateway/:id" />
+      <NoosGuardDialog prompt={ng.prompt} />
       {/* Classic Amazon-Inspired Checkout Sub-Header (Amazoo Branded) */}
       <div className="border-b border-[#D5D9D9] bg-gradient-to-b from-white to-[#F7F8F8]">
         <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
@@ -567,6 +609,10 @@ function CardGatewayInner() {
                   </div>
                 </div>
 
+                <div className="mt-4">
+                  <NoosGuardPanel flow={ng.flow} />
+                </div>
+
                 {/* Inline Action Footer for Section 2 */}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E7E7E7] bg-[#F7F8F8] px-4 py-3">
                   <button
@@ -731,6 +777,16 @@ function CardGatewayInner() {
                   <XCircle className="h-3.5 w-3.5" />
                   Simulate Card Declined
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => submitAuthorization('GATEWAY_ERROR')}
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#D5D9D9] bg-white px-3 py-2 text-xs font-medium text-[#0F1111] shadow-2xs transition hover:bg-[#F7F8F8] disabled:opacity-50"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 text-[#C45500]" />
+                  Simulate Gateway Error (5xx)
+                </button>
+                <CardTestingSimulator paymentId={params.paymentId} />
                 <div className="mt-2.5 flex items-center justify-between text-[11px]">
                   <Link
                     href="/checkout"
