@@ -995,6 +995,16 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
     { email: 'maria.customer@amazoo.local', name: 'Maria Santos', phone: '+84-909-876-543', pass: 'AmazooShop!2026', role: 'CUSTOMER' },
   ];
 
+  // Public deployments: the documented passwords above are public. Set
+  // AMAZOO_SEED_SUPERADMIN_PASSWORD (kept private) and AMAZOO_SEED_STAFF_PASSWORD
+  // (shared with judges) so nobody can sign in with the README's credentials.
+  const superPassword = process.env.AMAZOO_SEED_SUPERADMIN_PASSWORD;
+  const staffPassword = process.env.AMAZOO_SEED_STAFF_PASSWORD;
+  for (const acc of accountSpecs) {
+    if (acc.role === 'SUPER_ADMIN' && superPassword) acc.pass = superPassword;
+    else if (acc.role !== 'SUPER_ADMIN' && acc.role !== 'CUSTOMER' && staffPassword) acc.pass = staffPassword;
+  }
+
   const userByEmail = new Map<string, string>();
   for (const acc of accountSpecs) {
     let [u] = await db.select().from(users).where(eq(users.email, acc.email)).limit(1);
