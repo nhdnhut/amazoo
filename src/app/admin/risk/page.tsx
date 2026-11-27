@@ -40,6 +40,7 @@ interface Payload {
     livemode: boolean;
     generatedAt: string;
     totals: Record<string, number>;
+    valueByCurrency: Array<{ currency: string; sessions: number; allowed: number; stopped: number }>;
     protections: Record<string, number>;
     series: Array<{ bucket: string; allow: number; hold: number; deny: number }>;
     reviewQueue: RiskSession[];
@@ -51,12 +52,13 @@ interface Payload {
   };
 }
 
-const money = (cents: number, currency: string) => {
-  const zero = ['VND', 'JPY', 'KRW'].includes(currency);
+/** Amount in minor units → localized string using the currency's own decimals. */
+const money = (minor: number, currency: string) => {
   try {
-    return new Intl.NumberFormat(currency === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency }).format(zero ? cents : cents / 100);
+    const fmt = new Intl.NumberFormat(currency === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency });
+    return fmt.format(minor / 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2));
   } catch {
-    return `${cents} ${currency}`;
+    return `${minor} ${currency}`;
   }
 };
 
@@ -242,7 +244,22 @@ export default function AdminRiskPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Payments checked" value={t.sessions.toLocaleString()} />
         <Kpi label="Waiting for your review" value={t.pending_review} tone={t.pending_review ? 'text-amber-600' : 'text-slate-950'} />
-        <Kpi label="Value stopped (held or denied)" value={money(t.stopped_cents, 'VND')} tone="text-red-600" />
+        <Kpi
+          label="Value stopped (held or denied)"
+          tone="text-red-600"
+          value={
+            o.valueByCurrency.length ? (
+              <span className="block">
+                {money(o.valueByCurrency[0].stopped, o.valueByCurrency[0].currency)}
+                {o.valueByCurrency.slice(1).map((v) => (
+                  <span key={v.currency} className="block text-xs font-semibold text-slate-500">+ {money(v.stopped, v.currency)}</span>
+                ))}
+              </span>
+            ) : (
+              '—'
+            )
+          }
+        />
         <Kpi label="Card-testing attempts blocked" value={p.pulse_blocks.toLocaleString()} />
       </div>
 

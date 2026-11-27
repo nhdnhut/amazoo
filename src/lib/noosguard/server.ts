@@ -47,7 +47,9 @@ export interface RiskSession {
 export interface RiskOverview {
   livemode: boolean;
   generatedAt: string;
-  totals: Record<'sessions' | 'allow' | 'hold' | 'deny' | 'pending_review' | 'allowed_cents' | 'stopped_cents', number>;
+  totals: Record<'sessions' | 'allow' | 'hold' | 'deny' | 'pending_review', number>;
+  /** Minor units, summed per currency only. */
+  valueByCurrency: Array<{ currency: string; sessions: number; allowed: number; stopped: number }>;
   protections: Record<'pulse_blocks' | 'open_alerts' | 'blocked_cards' | 'blocked_devices' | 'playbook_runs' | 'noosid_customers', number>;
   series: Array<{ bucket: string; allow: number; hold: number; deny: number }>;
   reviewQueue: RiskSession[];
