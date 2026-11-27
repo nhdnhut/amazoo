@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { noosguard, NoosGuardError } from '@/lib/noosguard/server';
-import { getRequestMeta, handleApiError } from '@/server/auth/guards';
-import { ValidationError } from '@/server/errors';
+import { getCurrentUser, getRequestMeta, handleApiError } from '@/server/auth/guards';
+import { ForbiddenError, ValidationError } from '@/server/errors';
 
 const schema = z.object({
   sessionId: z.string().uuid(),
@@ -23,6 +23,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(await noosguard.enroll(session.customerRef, body.data.publicJwk, ua));
     } catch (err) {
       if (err instanceof NoosGuardError && err.status === 409 && body.data.replace) {
+        // Replacing a bound device is an account-security action: only the
+        // signed-in owner of this account may do it. Guests (keyed by email)
+        // and anyone holding just a session id cannot swap the binding.
+        const user = await getCurrentUser();
+        if (!user || session.customerRef !== `user:${user.id}`) {
+          throw new ForbiddenError('This account is bound to another device. Sign in as the account owner to replace it.');
+        }
         await noosguard.unlink(session.customerRef);
         return NextResponse.json(await noosguard.enroll(session.customerRef, body.data.publicJwk, ua));
       }
