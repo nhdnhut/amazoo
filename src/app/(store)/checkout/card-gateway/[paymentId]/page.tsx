@@ -23,7 +23,7 @@ import {
   NoosGuardScripts,
   useNoosGuard,
 } from '@/components/store/noosguard-checkout';
-import { deviceRef, noosguardBrowserEnabled } from '@/lib/noosguard/browser';
+import { deviceRef, noosguardBrowserEnabled, reportDevice } from '@/lib/noosguard/browser';
 
 type CardBrand = 'VISA' | 'MASTERCARD' | 'NAPAS';
 
@@ -145,6 +145,10 @@ function CardGatewayInner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ng = useNoosGuard();
+
+  useEffect(() => {
+    if (noosguardBrowserEnabled) reportDevice();
+  }, []);
 
   useEffect(() => {
     if (!orderId) return;
