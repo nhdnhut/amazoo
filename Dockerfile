@@ -8,6 +8,11 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# NoosGuard browser SDK origin + publishable key are inlined at build time.
+ARG NEXT_PUBLIC_NOOSGUARD_URL=""
+ARG NEXT_PUBLIC_NOOSGUARD_PK=""
+ENV NEXT_PUBLIC_NOOSGUARD_URL=$NEXT_PUBLIC_NOOSGUARD_URL
+ENV NEXT_PUBLIC_NOOSGUARD_PK=$NEXT_PUBLIC_NOOSGUARD_PK
 RUN npm run build
 
 FROM node:20-bookworm-slim AS runner
