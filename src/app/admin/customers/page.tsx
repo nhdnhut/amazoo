@@ -2,10 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { formatDateShort, formatMoney } from '@/lib/format';
 import { StatusPill } from '@/components/ui/status-pill';
 import { useStore } from '@/components/providers/store-provider';
+import { Button, Card, Field, OneTimeLink, PageTitle } from '@/components/ui/kit';
 
 interface CustomerRow {
   id: string;
@@ -23,10 +24,6 @@ export default function AdminCustomersPage() {
   const { notify } = useStore();
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [q, setQ] = useState('');
-  const [selectedDetail, setSelectedDetail] = useState<{
-    customer: CustomerRow;
-    orders: Array<{ id: string; orderNumber: string; totalCents: number; fulfillmentStatus: string; placedAt: string }>;
-  } | null>(null);
 
   const loadCustomers = useCallback(async () => {
     const params = new URLSearchParams();
@@ -42,12 +39,33 @@ export default function AdminCustomersPage() {
     loadCustomers();
   }, [loadCustomers]);
 
-  const inspectCustomer = async (id: string) => {
-    const res = await fetch(`/api/admin/customers/${id}`, { cache: 'no-store' });
-    if (res.ok) {
-      setSelectedDetail(await res.json());
+  const [form, setForm] = useState({ name: '', email: '', phone: '' });
+  const [creating, setCreating] = useState(false);
+  const [newLink, setNewLink] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const createCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const res = await fetch('/api/admin/customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.name, email: form.email, phone: form.phone || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || 'Could not create the customer', 'error');
+        return;
+      }
+      setNewLink(data.url);
+      setForm({ name: '', email: '', phone: '' });
+      notify('Customer created', 'success');
+      await loadCustomers();
+    } finally {
+      setCreating(false);
     }
   };
+
 
   const toggleStatus = async (c: CustomerRow) => {
     const nextStatus = c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
@@ -67,7 +85,30 @@ export default function AdminCustomersPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold text-slate-950">Customer Directory</h1>
+      <PageTitle
+        title="Customers"
+        subtitle="Shopper accounts, their orders and NoosGuard risk."
+        aside={
+          <Button variant="primary" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? 'Close' : 'Add customer'}
+          </Button>
+        }
+      />
+
+      {showCreate && (
+        <Card title="New customer account">
+          <form onSubmit={createCustomer} className="grid gap-3 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
+            <Field label="Full name" required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Field label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <Field label="Phone (optional)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Button type="submit" variant="primary" busy={creating}>
+              Create
+            </Button>
+          </form>
+          <p className="mt-2 text-[11px] text-slate-500">You never set the password: the customer chooses it with a one-time link (valid 24 hours).</p>
+          {newLink && <OneTimeLink url={newLink} note="Send this link to the customer over a channel you trust. It is shown once." />}
+        </Card>
+      )}
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="relative max-w-md">
@@ -99,7 +140,9 @@ export default function AdminCustomersPage() {
               {customers.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
-                    <p className="font-bold text-slate-900">{c.name}</p>
+                    <Link href={`/admin/customers/${c.id}`} className="font-bold text-slate-900 hover:text-emerald-700 hover:underline">
+                      {c.name}
+                    </Link>
                     <p className="text-[11px] text-slate-400">
                       Joined {formatDateShort(c.createdAt)}
                     </p>
@@ -116,13 +159,12 @@ export default function AdminCustomersPage() {
                     <StatusPill status={c.status} />
                   </td>
                   <td className="px-4 py-3 text-right space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => inspectCustomer(c.id)}
-                      className="rounded border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-100"
+                    <Link
+                      href={`/admin/customers/${c.id}`}
+                      className="inline-block rounded border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-100"
                     >
-                      History
-                    </button>
+                      Open
+                    </Link>
                     <button
                       type="button"
                       onClick={() => toggleStatus(c)}
@@ -137,44 +179,6 @@ export default function AdminCustomersPage() {
           </table>
         </div>
       </div>
-
-      {selectedDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">
-                {selectedDetail.customer.name} — Purchase History
-              </h2>
-              <button type="button" onClick={() => setSelectedDetail(null)}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto text-xs">
-              {selectedDetail.orders.length === 0 ? (
-                <p className="py-4 text-slate-500">No orders placed yet.</p>
-              ) : (
-                selectedDetail.orders.map((ord) => (
-                  <div key={ord.id} className="flex items-center justify-between py-2.5">
-                    <div>
-                      <Link
-                        href={`/admin/orders/${ord.id}`}
-                        className="font-mono font-bold text-emerald-700 hover:underline"
-                      >
-                        {ord.orderNumber}
-                      </Link>
-                      <p className="text-[11px] text-slate-400">{formatDateShort(ord.placedAt)}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <StatusPill status={ord.fulfillmentStatus} />
-                      <span className="font-bold">{formatMoney(ord.totalCents)}</span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

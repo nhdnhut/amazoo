@@ -403,3 +403,48 @@ export async function resetPasswordWithToken(
     .set({ usedAt: new Date() })
     .where(eq(passwordResetTokens.id, record.id));
 }
+
+/* ------------------------------------------------------------------ admin
+   Accounts created or recovered by staff. The admin never chooses or sees a
+   password: they get a one-time link (24 h) to hand to the person. */
+
+export function setPasswordUrl(rawToken: string) {
+  const base = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
+  return `${base}/forgot-password?token=${encodeURIComponent(rawToken)}`;
+}
+
+export async function issuePasswordLink(db: AmazooDb, userId: string) {
+  const rawToken = generateSecureToken(24);
+  await db.insert(passwordResetTokens).values({
+    userId,
+    tokenHash: hashToken(rawToken),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+  return { url: setPasswordUrl(rawToken), expiresInHours: 24 };
+}
+
+export async function createCustomerByAdmin(db: AmazooDb, input: { name: string; email: string; phone?: string }) {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, normalizedEmail)).limit(1);
+  if (existing) throw new ConflictError('An account with this email already exists.');
+  const [created] = await db
+    .insert(users)
+    .values({
+      name: input.name.trim(),
+      email: normalizedEmail,
+      phone: input.phone?.trim() || null,
+      // Unusable until the person sets their own password with the link.
+      passwordHash: await hashPassword(generateSecureToken(32)),
+      status: 'ACTIVE',
+      preferences: { deliveryLocation: 'Ho Chi Minh City, VN', currency: 'USD' },
+    })
+    .returning();
+  const [customerRole] = await db.select().from(roles).where(eq(roles.code, 'CUSTOMER')).limit(1);
+  if (customerRole) await db.insert(userRoles).values({ userId: created.id, roleId: customerRole.id }).onConflictDoNothing();
+  return { id: created.id, ...(await issuePasswordLink(db, created.id)) };
+}
+
+export async function revokeAllSessions(db: AmazooDb, userId: string) {
+  const out = await db.delete(sessions).where(eq(sessions.userId, userId)).returning();
+  return { revoked: out.length };
+}

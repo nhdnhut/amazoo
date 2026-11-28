@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { orders, roles, userRoles, users } from '@/db/schema';
+import { z } from 'zod';
 import { getRequestMeta, handleApiError, requirePermission } from '@/server/auth/guards';
+import { ValidationError } from '@/server/errors';
+import { writeAuditLog } from '@/server/services/audit.service';
+import { createCustomerByAdmin } from '@/server/services/auth.service';
 
 export async function GET(req: NextRequest) {
   const { requestId } = await getRequestMeta();
@@ -61,6 +65,37 @@ export async function GET(req: NextRequest) {
       });
 
     return NextResponse.json({ customers: enriched });
+  } catch (err) {
+    return handleApiError(err, requestId);
+  }
+}
+
+
+const createSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(200),
+  phone: z.string().trim().max(30).optional(),
+});
+
+/** Staff create a customer account; the person sets their own password with a one-time link. */
+export async function POST(req: NextRequest) {
+  const { requestId } = await getRequestMeta();
+  try {
+    const actor = await requirePermission('customers:write');
+    const body = createSchema.safeParse(await req.json());
+    if (!body.success) throw new ValidationError('Name and a valid email are required.');
+    const db = await getDb();
+    const out = await createCustomerByAdmin(db, body.data);
+    await writeAuditLog(db, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'customer.created_by_staff',
+      entityType: 'user',
+      entityId: out.id,
+      requestId,
+      afterState: { email: body.data.email.toLowerCase() },
+    });
+    return NextResponse.json(out, { status: 201 });
   } catch (err) {
     return handleApiError(err, requestId);
   }
