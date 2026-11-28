@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/providers/store-provider';
@@ -14,6 +14,14 @@ export default function ForgotPasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [step, setStep] = useState<'request' | 'reset'>('request');
   const [busy, setBusy] = useState(false);
+  // A one-time link issued by Amazoo staff (?token=…) goes straight to choosing a password.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('token');
+    if (t) {
+      setTokenInput(t);
+      setStep('reset');
+    }
+  }, []);
 
   const requestReset = async (e: React.FormEvent) => {
     e.preventDefault();

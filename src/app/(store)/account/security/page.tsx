@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Monitor, Trash2 } from 'lucide-react';
 import { formatDateTime } from '@/lib/format';
 import { useStore } from '@/components/providers/store-provider';
+import { NoosIdLinkCard } from '@/components/store/noosid-link-card';
 
 interface SessionRow {
   id: string;
@@ -60,6 +61,7 @@ export default function AccountSecurityPage() {
 
   return (
     <div className="space-y-6">
+      <NoosIdLinkCard />
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">Change Password</h2>
         <form onSubmit={handlePasswordChange} className="mt-4 max-w-md space-y-4">

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { StatusPill } from '@/components/ui/status-pill';
 import { useStore } from '@/components/providers/store-provider';
+import { Button, OneTimeLink } from '@/components/ui/kit';
 
 interface UserRow {
   id: string;
@@ -64,6 +65,21 @@ export default function AdminUsersPage() {
     setPassword('');
     await loadUsers();
     notify('Staff user provisioned.', 'success');
+  };
+
+  const [busy, setBusy] = useState<string | null>(null);
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const access = async (u: { id: string; email: string }, action: 'password_link' | 'revoke_sessions') => {
+    setBusy(`${action}-${u.id}`);
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}/access`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      const data = await res.json();
+      if (!res.ok) return notify(data.error || 'Action failed', 'error');
+      if (action === 'password_link') setLink({ email: u.email, url: data.url });
+      else notify(`${u.email}: signed out of ${data.revoked} session(s)`, 'success');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const changeUserRole = async (userId: string, nextRoleCode: string) => {
@@ -138,14 +154,16 @@ export default function AdminUsersPage() {
         </button>
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-xs">
+      {link && <OneTimeLink url={link.url} note={`One-time password link for ${link.email} (24 hours). Shown once.`} />}
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
               <th className="px-4 py-3">User</th>
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Assigned Role</th>
+              <th className="px-4 py-3 text-right">Access</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -168,6 +186,16 @@ export default function AdminUsersPage() {
                       </option>
                     ))}
                   </select>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <span className="inline-flex gap-1.5">
+                    <Button busy={busy === `password_link-${u.id}`} onClick={() => void access(u, 'password_link')}>
+                      Password link
+                    </Button>
+                    <Button busy={busy === `revoke_sessions-${u.id}`} onClick={() => void access(u, 'revoke_sessions')}>
+                      Sign out everywhere
+                    </Button>
+                  </span>
                 </td>
               </tr>
             ))}

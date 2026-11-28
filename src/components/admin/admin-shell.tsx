@@ -206,7 +206,8 @@ export function AdminShell({
     .split('/')
     .filter(Boolean)
     .map((segment, i, arr) => ({
-      label: segment.replace(/-/g, ' ').toUpperCase(),
+      // Record ids (uuids) read as "Detail", not as a 36-character code.
+      label: /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(segment) ? 'DETAIL' : segment.replace(/-/g, ' ').toUpperCase(),
       href: `/${arr.slice(0, i + 1).join('/')}`,
     }));
 

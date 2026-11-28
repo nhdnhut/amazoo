@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { DecisionExplainer } from '@/components/admin/decision-explainer';
 import Link from 'next/link';
 import { AlertTriangle, Bot, CheckCircle2, ExternalLink, FlaskConical, KeyRound, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { formatDateTime } from '@/lib/format';
@@ -135,6 +136,7 @@ export default function AdminRiskPage() {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [explain, setExplain] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/risk${mode ? `?mode=${mode}` : ''}`, { cache: 'no-store' });
@@ -338,6 +340,13 @@ export default function AdminRiskPage() {
                       <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
                         <button
                           type="button"
+                          onClick={() => setExplain(s.id)}
+                          className="inline-flex items-center gap-1 rounded border border-violet-200 px-2.5 py-1 font-bold text-violet-700 hover:bg-violet-50"
+                        >
+                          <Bot className="h-3 w-3" aria-hidden="true" /> Why?
+                        </button>
+                        <button
+                          type="button"
                           disabled={busy !== null}
                           onClick={() => void decide(s, 'release')}
                           className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 font-bold text-white disabled:opacity-50"
@@ -389,6 +398,11 @@ export default function AdminRiskPage() {
                         )}
                       </td>
                       <td className="max-w-[260px] truncate px-4 py-2 text-[11px] text-slate-500" title={s.reasons.join(' · ')}>{s.reasons[0]}</td>
+                      <td className="px-4 py-2 text-right">
+                        <button type="button" onClick={() => setExplain(s.id)} className="text-[11px] font-bold text-violet-700 hover:underline">
+                          Why?
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -441,6 +455,7 @@ export default function AdminRiskPage() {
           )}
         </section>
       </div>
+      {explain && mode && <DecisionExplainer sessionId={explain} mode={mode} onClose={() => setExplain(null)} />}
     </div>
   );
 }

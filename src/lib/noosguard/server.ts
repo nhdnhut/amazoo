@@ -60,6 +60,23 @@ export interface RiskOverview {
   labRuns: Array<{ id: string; scenario: string; status: string; stats: Record<string, number>; started_at: string }>;
 }
 
+export interface SessionExplanation {
+  sessionId: string;
+  verdict: string | null;
+  reviewStatus: string | null;
+  layers: Array<{ key: 'pulse' | 'device' | 'noosid' | 'policy' | 'model' | 'review'; state: 'pass' | 'stopped' | 'held' | 'skipped' | 'pending'; facts: string[] }>;
+  model: { version: string; risk: number; threshold: number | null; factors: Array<{ feature: string; value: number; contribution: number }> } | null;
+  explanation: { source: 'model' | 'claude'; summary: string; points: string[]; suggestion: 'release' | 'reject' | 'verify'; suggestionReason: string };
+}
+
+export interface CustomerRisk {
+  customerRef: string;
+  counts: Record<'total' | 'allow' | 'hold' | 'deny' | 'rejected', number>;
+  device: { status: string; enrolled_at: string; last_signed_at: string | null } | null;
+  noosid: { linked: boolean; since: string | null };
+  sessions: Array<{ id: string; order_ref: string; amount_cents: number; currency: string; verdict: string | null; review_status: string | null; approval_method: string | null; created_at: string }>;
+}
+
 export class NoosGuardError extends Error {
   constructor(
     public status: number,
@@ -162,6 +179,12 @@ export const noosguard = {
     call<NoosGuardSession>('POST', `/sessions/${encodeURIComponent(sessionId)}/merchant-decision`, { decision, note }, idempotencyKey, mode),
   noosidStatus: (customerRef: string) => call<{ linked: boolean }>('GET', `/noosid/customers/${encodeURIComponent(customerRef)}`),
   getSession: (id: string) => call<NoosGuardSession>('GET', `/sessions/${encodeURIComponent(id)}`),
+  /** Layers, model weighing and a plain-language explanation of one decision (advice only). */
+  explainSession: (id: string, mode: NgMode, locale: 'vi' | 'en') =>
+    call<SessionExplanation>('GET', `/sessions/${encodeURIComponent(id)}/explain?locale=${locale}`, undefined, undefined, mode),
+  /** A customer's recent decisions, bound device and NoosID status. */
+  customerRisk: (customerRef: string, mode: NgMode) =>
+    call<CustomerRisk>('GET', `/customers/${encodeURIComponent(customerRef)}/risk`, undefined, undefined, mode),
   enroll: (customerRef: string, publicJwk: unknown, userAgent?: string) =>
     call<{ deviceId: string; thumbprint: string; alreadyEnrolled: boolean }>('POST', '/devices/enroll', {
       customerRef,
