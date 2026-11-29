@@ -42,6 +42,8 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   if (!value) return '—';
   const date = typeof value === 'string' ? new Date(value) : value;
   return new Intl.DateTimeFormat('en-US', {
+    // One fixed zone (the store's) so server and browser print the same day.
+    timeZone: 'Asia/Ho_Chi_Minh',
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
@@ -51,6 +53,8 @@ export function formatDateShort(value: string | Date | null | undefined): string
   if (!value) return '—';
   const date = typeof value === 'string' ? new Date(value) : value;
   return new Intl.DateTimeFormat('en-US', {
+    // One fixed zone (the store's) so server and browser print the same day.
+    timeZone: 'Asia/Ho_Chi_Minh',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
