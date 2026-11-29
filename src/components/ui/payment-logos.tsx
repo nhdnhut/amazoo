@@ -64,13 +64,23 @@ export function PayQrBadge({ className = '' }: { className?: string }) {
   );
 }
 
+export function StripeBadge({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex h-6 items-center rounded border border-indigo-200 bg-white px-2 shadow-2xs ${className}`}
+      title="Card payments processed by Stripe"
+    >
+      <span className="text-[11px] font-extrabold tracking-tight text-[#635BFF]">stripe</span>
+    </span>
+  );
+}
+
 export function AcceptedPaymentStrip({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`flex flex-wrap items-center ${compact ? 'gap-1.5' : 'gap-2'}`}>
       <VisaBadge />
       <MastercardBadge />
-      <NapasBadge />
-      <PayQrBadge />
+      <StripeBadge />
     </div>
   );
 }

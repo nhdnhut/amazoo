@@ -121,7 +121,7 @@ export function StoreHeader({ categories }: { categories: NavCategory[] }) {
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
             <span className="font-medium">
               Free Express Shipping on orders over <strong className="text-amber-400">$75</strong> ·
-              Official Brand Warranty · Pay with Visa, Mastercard, Napas & PayQR
+              Official Brand Warranty · Cards via Stripe, protected by NoosGuard
             </span>
             <div className="hidden items-center gap-4 sm:flex">
               <Link href="/account/orders" className="hover:text-white">
@@ -179,7 +179,7 @@ export function StoreHeader({ categories }: { categories: NavCategory[] }) {
             </button>
 
             {/* Search Bar */}
-            <div ref={searchRef} className="relative order-last w-full flex-1 sm:order-none sm:w-auto">
+            <div ref={searchRef} className="relative order-last basis-full sm:order-none sm:basis-0 sm:flex-1">
               <form
                 onSubmit={handleSearchSubmit}
                 className="flex h-10 overflow-hidden rounded-lg border-2 border-transparent bg-white focus-within:border-amber-500"

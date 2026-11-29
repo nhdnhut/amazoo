@@ -140,7 +140,7 @@ export default async function HomePage() {
               {user ? `Welcome back, ${user.name.split(' ')[0]}` : 'Fast & Secure Checkout'}
             </h2>
             <p className="text-xs leading-relaxed text-slate-600">
-              Instant payment verification with Visa, Mastercard, Napas domestic cards, and PayQR bank scan.
+              Visa, Mastercard and Amex on Stripe’s secure page. Your device confirms each order with NoosGuard; Amazoo never sees your card number.
             </p>
             <AcceptedPaymentStrip />
             <div className="rounded-lg border border-emerald-200 bg-white p-3">

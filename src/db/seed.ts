@@ -1389,7 +1389,8 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
     {
       code: 'PAYQR',
       displayName: 'PayQR — Instant Bank QR Transfer',
-      isEnabled: true,
+      // A simulated bank transfer: only offered while Stripe is not configured (local development).
+      isEnabled: sandboxCard,
       mode: 'DEVELOPMENT_MOCK',
       instructions:
         'Scan the dynamic PayQR code with any banking app. Exact amount & reference are pre-filled.',
