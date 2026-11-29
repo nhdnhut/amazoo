@@ -138,7 +138,7 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
           <div className="mt-2 flex items-baseline gap-2">
             <span className="flex items-start font-extrabold text-slate-950">
               <span className="mt-0.5 text-xs">$</span>
-              <span className="text-xl leading-none">{wholeDollars.toLocaleString()}</span>
+              <span className="text-xl leading-none">{wholeDollars.toLocaleString('en-US')}</span>
               <span className="mt-0.5 text-xs">{centsPart}</span>
             </span>
             {product.compareAtPriceCents &&
