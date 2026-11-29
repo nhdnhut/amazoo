@@ -14,6 +14,31 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Content Security Policy, enforced: scripts run only with this request's
+  // nonce (Next.js puts it on its own scripts and on <Script>); 'strict-dynamic'
+  // lets those load what they need. NoosGuard's origin is allowed for its SDK,
+  // its device ping and its QR images; violations are reported to NoosShield.
+  const ng = (process.env.NEXT_PUBLIC_NOOSGUARD_URL || '').replace(/\/$/, '');
+  const pk = process.env.NEXT_PUBLIC_NOOSGUARD_PK || '';
+  const nonce = btoa(crypto.randomUUID());
+  const dev = process.env.NODE_ENV !== 'production';
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}${ng ? ` ${ng}` : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob:${ng ? ` ${ng}` : ''}`,
+    "font-src 'self' data:",
+    `connect-src 'self'${ng ? ` ${ng}` : ''}${dev ? ' ws:' : ''}`,
+    "frame-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(ng && pk ? [`report-uri ${ng}/v1/shield/csp?pk=${encodeURIComponent(pk)}`] : []),
+  ].join('; ');
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
@@ -21,16 +46,7 @@ export function middleware(request: NextRequest) {
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-
-  // NoosShield: report-only CSP on the payment page; violations go to NoosGuard.
-  const ng = (process.env.NEXT_PUBLIC_NOOSGUARD_URL || '').replace(/\/$/, '');
-  const pk = process.env.NEXT_PUBLIC_NOOSGUARD_PK || '';
-  if (ng && pk && pathname.startsWith('/checkout/card-gateway')) {
-    response.headers.set(
-      'Content-Security-Policy-Report-Only',
-      `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${ng}; report-uri ${ng}/v1/shield/csp?pk=${encodeURIComponent(pk)}`
-    );
-  }
+  response.headers.set('Content-Security-Policy', csp);
   return response;
 }
 
