@@ -9,7 +9,7 @@ import { ValidationError } from '@/server/errors';
 const updateSchema = z.object({
   name: z.string().trim().min(2).max(160),
   phone: z.string().trim().max(40).optional().nullable(),
-  preferences: z.record(z.unknown()).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function GET() {
@@ -29,7 +29,7 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const parsed = updateSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid profile update.');
+      throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid profile update.');
     }
 
     const db = await getDb();

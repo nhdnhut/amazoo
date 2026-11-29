@@ -217,13 +217,13 @@ export const noosguard = {
 export function verifyNoosGuardWebhook(rawBody: string, header: string | null, toleranceSeconds = 300): boolean {
   const secret = config().webhookSecret;
   if (!secret || !header) return false;
-  const parts = Object.fromEntries(header.split(',').map((p) => p.trim().split('=') as [string, string]));
-  const t = Number(parts.t);
-  const v1 = parts.v1 ?? '';
-  if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - t) > toleranceSeconds) return false;
-  const expected = crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');
-  if (!/^[0-9a-f]{64}$/i.test(v1)) return false;
-  return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(v1, 'hex'));
+  const pairs = header.split(',').map((p) => p.trim().split('=') as [string, string]);
+  const t = Number(pairs.find(([k]) => k === 't')?.[1]);
+  // During a secret rotation NoosGuard sends one v1 per valid secret: any match is enough.
+  const sigs = pairs.filter(([k, v]) => k === 'v1' && /^[0-9a-f]{64}$/i.test(v ?? '')).map(([, v]) => v);
+  if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - t) > toleranceSeconds || !sigs.length) return false;
+  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex'), 'hex');
+  return sigs.some((v) => crypto.timingSafeEqual(expected, Buffer.from(v, 'hex')));
 }
 
 /** Per-card fingerprint for velocity checks. Built from BIN + last4 only; the

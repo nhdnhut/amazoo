@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid registration data', parsed.error.flatten());
+      throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid registration data', parsed.error.flatten());
     }
 
     const db = await getDb();

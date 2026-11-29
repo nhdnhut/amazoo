@@ -15,7 +15,7 @@ const patchSchema = z.object({
   brandId: z.string().uuid().optional(),
   shortDescription: z.string().max(500).optional(),
   description: z.string().min(5).optional(),
-  specifications: z.record(z.string()).optional(),
+  specifications: z.record(z.string(), z.string()).optional(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
   isFeatured: z.boolean().optional(),
   isDeal: z.boolean().optional(),
@@ -35,7 +35,7 @@ const patchSchema = z.object({
       z.object({
         id: z.string().uuid().optional(),
         name: z.string().trim().min(1),
-        options: z.record(z.string()).default({}),
+        options: z.record(z.string(), z.string()).default({}),
         priceCents: z.number().int().min(1),
         compareAtPriceCents: z.number().int().nullable().optional(),
         skuCode: z.string().trim().min(2).max(100),

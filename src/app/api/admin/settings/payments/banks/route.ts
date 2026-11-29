@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const actor = await requirePermission('payments:configure');
     const body = await req.json();
     const parsed = schema.safeParse(body);
-    if (!parsed.success) throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid bank account details.');
+    if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid bank account details.');
 
     const db = await getDb();
     const bankAccount = await createOrUpdateBankAccount(db, parsed.data, {

@@ -22,7 +22,7 @@ export async function POST(
     const body = await req.json();
     const parsed = reviewSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid review.');
+      throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid review.');
     }
 
     const db = await getDb();

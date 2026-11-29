@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     const actor = await requirePermission('users:manage');
     const body = await req.json();
     const parsed = createStaffSchema.safeParse(body);
-    if (!parsed.success) throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid user data.');
+    if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid user data.');
 
     const db = await getDb();
     const email = parsed.data.email.toLowerCase();

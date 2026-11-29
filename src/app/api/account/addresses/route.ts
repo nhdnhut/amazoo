@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = addrSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid address fields.');
+      throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid address fields.');
     }
 
     const db = await getDb();
