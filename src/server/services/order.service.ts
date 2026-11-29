@@ -483,7 +483,7 @@ export async function transitionOrderFulfillment(
   db: AmazooDb,
   orderId: string,
   nextStatus: string,
-  actor: { userId: string; email: string; role: string; requestId?: string },
+  actor: { userId: string | null; email: string; role: string; requestId?: string },
   options: { note?: string; trackingNumber?: string; carrier?: string } = {}
 ) {
   return db.transaction(async (tx) => {
@@ -914,4 +914,41 @@ export async function getAdminOrderDetail(db: AmazooDb, orderId: string) {
     transactions,
     shipment: shipment ?? null,
   };
+}
+
+/** Orders nobody paid for within this window are cancelled and their stock
+    released. Long enough for a NoosGuard hold to be reviewed. */
+export const UNPAID_ORDER_TTL_HOURS = 24;
+
+/**
+ * Cancels unpaid orders older than the window (checkout abandoned, card
+ * declined, Stripe page expired) so their reserved stock goes back on sale.
+ * Without this, every abandoned checkout keeps its units reserved forever.
+ */
+export async function releaseAbandonedOrders(db: AmazooDb, olderThanHours = UNPAID_ORDER_TTL_HOURS) {
+  const stale = await db
+    .select({ id: orders.id, orderNumber: orders.orderNumber })
+    .from(orders)
+    .where(
+      sql`${orders.fulfillmentStatus} = 'PENDING'
+        AND ${orders.paymentStatus} IN ('UNPAID', 'PENDING', 'FAILED', 'EXPIRED')
+        AND ${orders.placedAt} < NOW() - (${String(olderThanHours)} || ' hours')::interval`
+    )
+    .limit(200);
+  let released = 0;
+  for (const o of stale) {
+    try {
+      await transitionOrderFulfillment(
+        db,
+        o.id,
+        'CANCELLED',
+        { userId: null, email: 'system@amazoo', role: 'SYSTEM' },
+        { note: `Cancelled automatically: not paid within ${olderThanHours} hours; reserved stock released.` }
+      );
+      released++;
+    } catch (err) {
+      console.error('[amazoo] could not release', o.orderNumber, err instanceof Error ? err.message : err);
+    }
+  }
+  return { checked: stale.length, released };
 }

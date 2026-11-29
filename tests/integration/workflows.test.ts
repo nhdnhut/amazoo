@@ -31,6 +31,7 @@ import { createAdminProduct, listCatalogProducts } from '@/server/services/catal
 import {
   getCustomerOrderDetail,
   placeOrder,
+  releaseAbandonedOrders,
   transitionOrderFulfillment,
 } from '@/server/services/order.service';
 import {
@@ -303,6 +304,36 @@ describe('Amazoo Core Commerce & Security Integration Suite', () => {
       .where(eq(inventory.skuId, skuRow.id))
       .limit(1);
     expect(invRow.reserved).toBe(1);
+  });
+
+  it('Unpaid orders older than the window are cancelled and their reserved stock goes back on sale', async () => {
+    const [alex] = await db.select().from(users).where(eq(users.email, 'alex.customer@amazoo.local')).limit(1);
+    const [skuRow] = await db.select().from(skus).where(eq(skus.code, 'SP-WH1000-SLV')).limit(1);
+    const reserved = async () => (await db.select().from(inventory).where(eq(inventory.skuId, skuRow.id)).limit(1))[0].reserved;
+    const before = await reserved();
+    const placed = await placeOrder(
+      db,
+      {
+        idempotencyKey: `stale-${crypto.randomUUID()}`,
+        customerName: alex.name,
+        customerEmail: alex.email,
+        customerPhone: '+84-901-234-567',
+        shippingAddress: { fullName: alex.name, phone: '+84-901-234-567', province: 'HCM', district: 'D1', ward: 'Ben Nghe', streetAddress: '68 Nguyen Hue' },
+        shippingMethod: 'EXPRESS',
+        paymentMethod: 'CARD',
+        directItems: [{ variantId: skuRow.variantId, quantity: 3 }],
+      },
+      { userId: alex.id }
+    );
+    expect(await reserved()).toBe(before + 3);
+    // A fresh unpaid order is left alone (it may be waiting for a NoosGuard review).
+    expect((await releaseAbandonedOrders(db)).released).toBe(0);
+    await db.update(orders).set({ placedAt: new Date(Date.now() - 25 * 3600_000) }).where(eq(orders.id, placed.order.id));
+    const r = await releaseAbandonedOrders(db);
+    expect(r.released).toBeGreaterThanOrEqual(1);
+    expect(await reserved()).toBe(before);
+    const [after] = await db.select().from(orders).where(eq(orders.id, placed.order.id)).limit(1);
+    expect(after.fulfillmentStatus).toBe('CANCELLED');
   });
 
   it('Workflow B: Enforces order state machine transitions and deducts/releases inventory accurately', async () => {
