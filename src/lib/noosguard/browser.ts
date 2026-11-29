@@ -80,12 +80,12 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-export function openSession(paymentId: string, cardDigits: string) {
+/** cardDigits only for the card-form flow; Stripe payments open the session without card data. */
+export function openSession(paymentId: string, cardDigits?: string) {
   return post<NgSession>('/api/noosguard/session', {
     paymentId,
     attemptId: crypto.randomUUID(),
-    cardBin: cardDigits.slice(0, 6),
-    cardLast4: cardDigits.slice(-4),
+    ...(cardDigits ? { cardBin: cardDigits.slice(0, 6), cardLast4: cardDigits.slice(-4) } : {}),
     deviceRef: deviceRef(),
   });
 }

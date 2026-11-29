@@ -12,7 +12,7 @@ import {
 import { getAppMode, getAppUrl, validateProductionProviderCredentials } from '@/lib/env';
 import { decryptSecrets, encryptSecrets } from '@/lib/security/crypto';
 import { getPaymentAdapter } from '@/lib/payments/registry';
-import type { ProviderMode } from '@/lib/payments/types';
+import type { NormalizedWebhookEvent, ProviderMode } from '@/lib/payments/types';
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '../errors';
 import { writeAuditLog } from './audit.service';
 import { createNotificationAndEmit } from './realtime.service';
@@ -31,7 +31,7 @@ export async function listCheckoutPaymentMethods(db: AmazooDb) {
     .limit(1);
 
   return providers
-    .filter((p) => (p.code === 'CARD' || p.code === 'PAYQR') && p.mode !== 'UNCONFIGURED')
+    .filter((p) => (p.code === 'STRIPE' || p.code === 'CARD' || p.code === 'PAYQR') && p.mode !== 'UNCONFIGURED')
     .map((p) => ({
       code: p.code,
       displayName: p.displayName,
@@ -364,7 +364,9 @@ export async function initiateOrderPaymentTx(
     initResult.checkoutUrl ||
     (code === 'CARD' && initResult.environmentMode === 'SANDBOX'
       ? `/checkout/card-gateway/${payment.id}`
-      : null);
+      : code === 'STRIPE'
+        ? `/checkout/stripe/${payment.id}`
+        : null);
 
   if (finalCheckoutUrl && finalCheckoutUrl !== payment.checkoutUrl) {
     await tx
@@ -529,7 +531,15 @@ export async function processProviderWebhook(
   if (!event.providerEventId) {
     throw new ValidationError('Webhook payload must include a unique eventId.');
   }
+  if (event.ignore) return { ok: true, ignored: true, idempotentReplay: false };
 
+  return applyProviderEvent(db, code, event);
+}
+
+/** Applies a verified provider event (webhook, or the return page after the
+    server itself confirmed the payment with the provider). Idempotent on the
+    event id, and a payment already in the target status is left as it is. */
+export async function applyProviderEvent(db: AmazooDb, code: string, event: NormalizedWebhookEvent) {
   // Idempotency check on providerEventId
   const [duplicate] = await db
     .select()
@@ -583,6 +593,10 @@ export async function processProviderWebhook(
       );
     }
 
+    if (payment.status === event.status || (payment.status === 'PAID' && event.status !== 'PAID') || payment.status.includes('REFUNDED')) {
+      return { ok: true, idempotentReplay: true, payment };
+    }
+
     const [order] = await tx
       .select()
       .from(orders)
@@ -633,7 +647,7 @@ export async function processProviderWebhook(
       audience: 'ADMIN',
       type: event.status === 'PAID' ? 'PAYMENT_CONFIRMED' : 'PAYMENT_FAILED',
       title: `${code} ${event.status}: ${order.orderNumber}`,
-      body: `Amount $${(event.amountCents / 100).toFixed(2)} (${payment.environmentMode}).`,
+      body: `Amount ${event.currency} ${(event.amountCents / 100).toFixed(2)} (${payment.environmentMode}).`,
       linkUrl: `/admin/orders/${order.id}`,
       metadata: { orderId: order.id, paymentId: payment.id, status: event.status },
     });

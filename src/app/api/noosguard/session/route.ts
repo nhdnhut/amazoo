@@ -10,8 +10,9 @@ import { ForbiddenError, NotFoundError, ValidationError } from '@/server/errors'
 const schema = z.object({
   paymentId: z.string().uuid(),
   attemptId: z.string().uuid(),
-  cardBin: z.string().regex(/^\d{6}$/),
-  cardLast4: z.string().regex(/^\d{4}$/),
+  // Card-form flow only; with Stripe the card is entered on Stripe's page.
+  cardBin: z.string().regex(/^\d{6}$/).optional(),
+  cardLast4: z.string().regex(/^\d{4}$/).optional(),
   deviceRef: z.string().min(8).max(80),
 });
 
@@ -26,7 +27,9 @@ export async function POST(req: NextRequest) {
     const db = await getDb();
     const [payment] = await db.select().from(payments).where(eq(payments.id, body.data.paymentId)).limit(1);
     if (!payment) throw new NotFoundError('Payment not found.');
-    if (payment.environmentMode !== 'SANDBOX') throw new ForbiddenError('NoosGuard demo flow is limited to SANDBOX payments.');
+    const isStripe = payment.providerCode === 'STRIPE';
+    if (!isStripe && payment.environmentMode !== 'SANDBOX') throw new ForbiddenError('The card-form flow is limited to SANDBOX payments.');
+    if (!isStripe && (!body.data.cardBin || !body.data.cardLast4)) throw new ValidationError('Card details are required for this payment method.');
     if (payment.status === 'PAID') throw new ValidationError('This payment is already completed.');
     const [order] = await db.select().from(orders).where(eq(orders.id, payment.orderId)).limit(1);
     if (!order) throw new NotFoundError('Order not found.');
@@ -35,16 +38,14 @@ export async function POST(req: NextRequest) {
     const out = await noosguard.createSession(
       {
         orderRef: order.orderNumber,
-        paymentRef: payment.id,
+        ...(isStripe ? {} : { paymentRef: payment.id }),
         amountCents: payment.amountCents,
         currency: payment.currency,
         customerRef,
         deviceRef: body.data.deviceRef,
-        card: {
-          bin: body.data.cardBin,
-          last4: body.data.cardLast4,
-          fingerprint: cardFingerprint(body.data.cardBin, body.data.cardLast4),
-        },
+        ...(body.data.cardBin && body.data.cardLast4
+          ? { card: { bin: body.data.cardBin, last4: body.data.cardLast4, fingerprint: cardFingerprint(body.data.cardBin, body.data.cardLast4) } }
+          : {}),
       },
       `create:${payment.id}:${body.data.attemptId}`
     );

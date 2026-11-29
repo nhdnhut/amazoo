@@ -1344,16 +1344,34 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
       .returning();
   }
 
-  // Remove any payment providers other than CARD and PAYQR
+  // Remove any payment providers other than STRIPE, CARD and PAYQR
   await db
     .delete(paymentProviders)
-    .where(notInArray(paymentProviders.code, ['CARD', 'PAYQR']));
+    .where(notInArray(paymentProviders.code, ['STRIPE', 'CARD', 'PAYQR']));
+
+  // Stripe is the card method whenever a Stripe key is set; the simulated card
+  // gateway then leaves checkout (kept only for tests: AMAZOO_SANDBOX_CARD=true).
+  const stripeSecret = process.env.STRIPE_SECRET_KEY ?? '';
+  const stripeOn = /^sk_(test|live)_/.test(stripeSecret);
+  const stripeMode = stripeOn ? (stripeSecret.startsWith('sk_live_') ? 'PRODUCTION' : 'SANDBOX') : 'UNCONFIGURED';
+  const sandboxCard = !stripeOn || process.env.AMAZOO_SANDBOX_CARD === 'true';
 
   const providerSeeds = [
     {
+      code: 'STRIPE',
+      displayName: 'Visa / Mastercard (Stripe)',
+      isEnabled: stripeOn,
+      mode: stripeMode,
+      instructions: 'Pay by card on Stripe’s secure page. Your device confirms the order with NoosGuard first; Amazoo never sees your card number.',
+      supportedCurrencies: ['USD', 'VND'],
+      publicConfig: { publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '' },
+      secretConfig: {},
+      sortOrder: 0,
+    },
+    {
       code: 'CARD',
       displayName: 'Credit / Debit Card (Visa, Mastercard, Napas)',
-      isEnabled: true,
+      isEnabled: sandboxCard,
       mode: 'SANDBOX',
       instructions:
         'Pay securely with Visa, Mastercard, or domestic Napas ATM card via 3D Secure / OTP.',
@@ -1390,6 +1408,13 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
       .from(paymentProviders)
       .where(eq(paymentProviders.code, ps.code))
       .limit(1);
+    if (existing && (ps.code === 'STRIPE' || ps.code === 'CARD')) {
+      // Follow the environment on every start (keys added or removed); keep stored secrets.
+      await db
+        .update(paymentProviders)
+        .set(ps.code === 'STRIPE' ? { isEnabled: stripeOn, mode: stripeMode, publicConfig: ps.publicConfig, displayName: ps.displayName, instructions: ps.instructions, sortOrder: ps.sortOrder } : { isEnabled: sandboxCard })
+        .where(eq(paymentProviders.id, existing.id));
+    }
     if (!existing) {
       await db.insert(paymentProviders).values({
         code: ps.code,

@@ -156,7 +156,8 @@ export const noosguard = {
   createSession: (
     input: {
       orderRef: string;
-      paymentRef: string;
+      /** Omitted for Stripe: the Stripe payment id is attached after the charge. */
+      paymentRef?: string;
       amountCents: number;
       currency: string;
       customerRef: string;
@@ -194,6 +195,9 @@ export const noosguard = {
   unlink: (customerRef: string) => call<{ unlinked: boolean }>('POST', '/devices/unlink', { customerRef }),
   decide: (sessionId: string, action: 'approve' | 'deny', signature: string) =>
     call<NoosGuardSession>('POST', `/sessions/${encodeURIComponent(sessionId)}/decide`, { action, signature }, `decide:${sessionId}:${action}`),
+  /** Links the card processor's payment id (Stripe pi_…) so disputes find the session. */
+  attachPayment: (sessionId: string, paymentRef: string) =>
+    call<{ ok: boolean }>('POST', `/sessions/${encodeURIComponent(sessionId)}/payment`, { paymentRef }, `payment:${sessionId}:${paymentRef}`),
   /** Telemetry for NoosAI windows. Never blocks or fails checkout. */
   reportEvent: async (event: {
     outcome: 'approved' | 'declined' | 'gateway_error';
@@ -201,6 +205,7 @@ export const noosguard = {
     deviceRef?: string;
     checkoutEndpoint?: string;
     cardBin?: string;
+    cardLast4?: string;
     signed?: boolean;
     amountCents?: number;
   }) => {

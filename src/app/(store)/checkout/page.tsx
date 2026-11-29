@@ -233,7 +233,7 @@ export default function CheckoutPage() {
         return;
       }
       await refreshCart();
-      if (data.payment?.providerCode === 'CARD' && data.payment?.checkoutUrl) {
+      if ((data.payment?.providerCode === 'CARD' || data.payment?.providerCode === 'STRIPE') && data.payment?.checkoutUrl) {
         router.push(
           `${data.payment.checkoutUrl}?orderId=${encodeURIComponent(data.order.id)}&token=${encodeURIComponent(
             data.receiptToken
@@ -661,7 +661,7 @@ export default function CheckoutPage() {
                         <span className="text-sm font-bold text-slate-900">{pm.displayName}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        {pm.code === 'CARD' ? (
+                        {pm.code === 'CARD' || pm.code === 'STRIPE' ? (
                           <>
                             <VisaBadge />
                             <MastercardBadge />
