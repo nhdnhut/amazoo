@@ -48,6 +48,30 @@ export async function ensureJudge() {
     .returning();
   for (const s of stale) await db.delete(sessions).where(eq(sessions.userId, s.id));
   console.log(`[amazoo] judge accounts ready: ${wanted.length}`);
+
+  // Sample accounts whose README passwords are public: suspended on a public
+  // deployment unless still using their default password is explicitly allowed.
+  if (process.env.AMAZOO_PUBLIC_SAMPLE_ACCOUNTS !== 'true') {
+    const samples: Array<[string, string]> = [
+      ['admin@amazoo.local', 'AmazooOps!2026'],
+      ['orders@amazoo.local', 'AmazooOrder!2026'],
+      ['catalog@amazoo.local', 'AmazooProd!2026'],
+      ['finance@amazoo.local', 'AmazooFin!2026'],
+      ['alex.customer@amazoo.local', 'AmazooShop!2026'],
+      ['maria.customer@amazoo.local', 'AmazooShop!2026'],
+      ['superadmin@amazoo.local', 'AmazooAdmin!2026'],
+    ];
+    let n = 0;
+    for (const [email, readme] of samples) {
+      const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (u && u.status === 'ACTIVE' && (await verifyPassword(readme, u.passwordHash))) {
+        await db.update(users).set({ status: 'SUSPENDED' }).where(eq(users.id, u.id));
+        await db.delete(sessions).where(eq(sessions.userId, u.id));
+        n++;
+      }
+    }
+    if (n) console.log(`[amazoo] suspended ${n} sample account(s) still on their public README password`);
+  }
 }
 
 if (require.main === module) {
