@@ -30,4 +30,4 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/next.config.ts ./next.config.ts
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx tsx src/db/migrate.ts && npm run start -- -p 3000"]
+CMD ["sh", "-c", "npx tsx src/db/migrate.ts && npx tsx src/db/judges.ts && npm run start -- -p 3000"]

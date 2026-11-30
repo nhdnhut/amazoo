@@ -68,9 +68,12 @@ function LoginInner() {
 
         <form onSubmit={submitLogin} className="mt-5 space-y-4">
           <label className="block text-xs font-semibold text-slate-700">
-            Email Address
+            Email or user name
             <input
-              type="email"
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}

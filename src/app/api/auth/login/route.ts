@@ -12,8 +12,15 @@ import {
 import { loginUser } from '@/server/services/auth.service';
 import { ValidationError } from '@/server/errors';
 
+// An email, or a judge's user name (no @) stored as <name>@judges.local.
 const loginSchema = z.object({
-  email: z.string().trim().email('Valid email is required'),
+  email: z
+    .string()
+    .trim()
+    .min(3)
+    .max(200)
+    .transform((v) => (v.includes('@') ? v : `${v.toLowerCase()}@judges.local`))
+    .pipe(z.string().email('Valid email is required')),
   password: z.string().min(1, 'Password is required'),
 });
 
