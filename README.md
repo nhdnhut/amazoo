@@ -37,6 +37,8 @@ Open:
 
 ## Documented Development Accounts
 
+> Local development only. On a public deployment any of these accounts still using the password below is suspended at start-up (`src/db/judges.ts`; opt out with `AMAZOO_PUBLIC_SAMPLE_ACCOUNTS=true`), and the sign-in page lists no accounts.
+
 | Role | Email | Password | Capabilities |
 | :--- | :--- | :--- | :--- |
 | `SUPER_ADMIN` | `superadmin@amazoo.local` | `AmazooAdmin!2026` | Full access, payment credentials, banks, users, roles |
