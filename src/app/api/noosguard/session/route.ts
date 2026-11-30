@@ -27,7 +27,8 @@ export async function POST(req: NextRequest) {
     const db = await getDb();
     const [payment] = await db.select().from(payments).where(eq(payments.id, body.data.paymentId)).limit(1);
     if (!payment) throw new NotFoundError('Payment not found.');
-    const isStripe = payment.providerCode === 'STRIPE';
+    // Hosted providers (Stripe, PayPal): the card is entered on their page, never here.
+    const isStripe = payment.providerCode === 'STRIPE' || payment.providerCode === 'PAYPAL';
     if (!isStripe && payment.environmentMode !== 'SANDBOX') throw new ForbiddenError('The card-form flow is limited to SANDBOX payments.');
     if (!isStripe && (!body.data.cardBin || !body.data.cardLast4)) throw new ValidationError('Card details are required for this payment method.');
     if (payment.status === 'PAID') throw new ValidationError('This payment is already completed.');

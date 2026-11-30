@@ -1344,10 +1344,12 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
       .returning();
   }
 
-  // Remove any payment providers other than STRIPE, CARD and PAYQR
+  // Remove any payment providers other than STRIPE, PAYPAL, CARD and PAYQR
   await db
     .delete(paymentProviders)
-    .where(notInArray(paymentProviders.code, ['STRIPE', 'CARD', 'PAYQR']));
+    .where(notInArray(paymentProviders.code, ['STRIPE', 'PAYPAL', 'CARD', 'PAYQR']));
+  const paypalOn = Boolean(process.env.AMAZOO_PAYPAL_CLIENT_ID && process.env.AMAZOO_PAYPAL_CLIENT_SECRET);
+  const paypalMode = paypalOn ? (process.env.AMAZOO_PAYPAL_ENV === 'live' ? 'PRODUCTION' : 'SANDBOX') : 'UNCONFIGURED';
 
   // Stripe is the card method whenever a Stripe key is set; the simulated card
   // gateway then leaves checkout (kept only for tests: AMAZOO_SANDBOX_CARD=true).
@@ -1367,6 +1369,17 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
       publicConfig: { publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '' },
       secretConfig: {},
       sortOrder: 0,
+    },
+    {
+      code: 'PAYPAL',
+      displayName: 'PayPal',
+      isEnabled: paypalOn,
+      mode: paypalMode,
+      instructions: 'Pay with your PayPal balance or a card on PayPal’s pages. Your device confirms the order with NoosGuard first.',
+      supportedCurrencies: ['USD'],
+      publicConfig: {},
+      secretConfig: {},
+      sortOrder: 1,
     },
     {
       code: 'CARD',
@@ -1409,6 +1422,9 @@ export async function seedDatabase(db: AmazooDb, options: { includeDemoOrders?: 
       .from(paymentProviders)
       .where(eq(paymentProviders.code, ps.code))
       .limit(1);
+    if (existing && ps.code === 'PAYPAL') {
+      await db.update(paymentProviders).set({ isEnabled: paypalOn, mode: paypalMode, displayName: ps.displayName, instructions: ps.instructions, sortOrder: ps.sortOrder }).where(eq(paymentProviders.id, existing.id));
+    }
     if (existing && (ps.code === 'STRIPE' || ps.code === 'CARD')) {
       // Follow the environment on every start (keys added or removed); keep stored secrets.
       await db

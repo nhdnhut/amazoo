@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
         : `NoosGuard: merchant approver rejected the held payment${evt.data.note ? ` (${evt.data.note})` : ''}.`,
       evt.data
     );
-    if (payment.providerCode === 'STRIPE') {
+    if (payment.providerCode === 'STRIPE' || payment.providerCode === 'PAYPAL') {
       // Nothing was charged yet: a release lets the shopper pay now; a rejection closes the payment.
       if (released) {
         if (order.userId) {
@@ -52,12 +52,12 @@ export async function POST(req: NextRequest) {
             recipientUserId: order.userId,
             type: 'PAYMENT_APPROVED',
             title: `Payment approved for ${order.orderNumber}`,
-            body: 'Our team approved your order. Complete the card payment to continue.',
-            linkUrl: `/checkout/stripe/${payment.id}`,
+            body: 'Our team approved your order. Complete the payment to continue.',
+            linkUrl: payment.providerCode === 'PAYPAL' ? `/checkout/paypal/${payment.id}` : `/checkout/stripe/${payment.id}`,
           });
         }
       } else if (payment.status !== 'PAID') {
-        await applyProviderEvent(db, 'STRIPE', {
+        await applyProviderEvent(db, payment.providerCode, {
           verified: true,
           providerEventId: `noosguard-reject:${String(evt.data.sessionId ?? payment.id)}`,
           providerTransactionRef: String(evt.data.sessionId ?? ''),

@@ -296,13 +296,13 @@ function CheckoutSuccessInner() {
       )}
 
       {/* Sandbox Card Gateway Redirect Panel */}
-      {payment && payment.providerCode === 'STRIPE' && payment.status !== 'PAID' && !payment.status.includes('REFUND') && payment.status !== 'FAILED' && payment.checkoutUrl && (
+      {payment && (payment.providerCode === 'STRIPE' || payment.providerCode === 'PAYPAL') && payment.status !== 'PAID' && !payment.status.includes('REFUND') && payment.status !== 'FAILED' && payment.checkoutUrl && (
         <div className="rounded-2xl border border-sky-300 bg-sky-50 p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-slate-950">Complete your card payment</h2>
               <p className="mt-1 text-xs text-slate-700">
-                Pay with Visa or Mastercard on Stripe&apos;s secure page. If your order is being reviewed, this link works as soon as it is approved.
+                {payment.providerCode === 'PAYPAL' ? 'Pay on PayPal’s secure pages.' : 'Pay with Visa or Mastercard on Stripe’s secure page.'} If your order is being reviewed, this link works as soon as it is approved.
               </p>
             </div>
             <Link

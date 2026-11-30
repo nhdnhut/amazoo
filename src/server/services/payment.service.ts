@@ -31,7 +31,7 @@ export async function listCheckoutPaymentMethods(db: AmazooDb) {
     .limit(1);
 
   return providers
-    .filter((p) => (p.code === 'STRIPE' || p.code === 'CARD' || p.code === 'PAYQR') && p.mode !== 'UNCONFIGURED')
+    .filter((p) => (p.code === 'STRIPE' || p.code === 'PAYPAL' || p.code === 'CARD' || p.code === 'PAYQR') && p.mode !== 'UNCONFIGURED')
     .map((p) => ({
       code: p.code,
       displayName: p.displayName,
@@ -366,7 +366,9 @@ export async function initiateOrderPaymentTx(
       ? `/checkout/card-gateway/${payment.id}`
       : code === 'STRIPE'
         ? `/checkout/stripe/${payment.id}`
-        : null);
+        : code === 'PAYPAL'
+          ? `/checkout/paypal/${payment.id}`
+          : null);
 
   if (finalCheckoutUrl && finalCheckoutUrl !== payment.checkoutUrl) {
     await tx

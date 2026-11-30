@@ -233,7 +233,7 @@ export default function CheckoutPage() {
         return;
       }
       await refreshCart();
-      if ((data.payment?.providerCode === 'CARD' || data.payment?.providerCode === 'STRIPE') && data.payment?.checkoutUrl) {
+      if ((data.payment?.providerCode === 'CARD' || data.payment?.providerCode === 'STRIPE' || data.payment?.providerCode === 'PAYPAL') && data.payment?.checkoutUrl) {
         router.push(
           `${data.payment.checkoutUrl}?orderId=${encodeURIComponent(data.order.id)}&token=${encodeURIComponent(
             data.receiptToken
