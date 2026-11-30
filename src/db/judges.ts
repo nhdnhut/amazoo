@@ -5,7 +5,8 @@ import { getDbState } from './index';
 import { roles, sessions, userRoles, users } from './schema';
 
 /* Judge account for a competition jury, from the environment only:
-     AMAZOO_JUDGE_USER, AMAZOO_JUDGE_PASSWORD → a SUPER_ADMIN that signs in
+     AMAZOO_JUDGE_USER, AMAZOO_JUDGE_PASSWORD → a SUPER_ADMIN, and
+     AMAZOO_JUDGE_SHOPPER_USER → a customer (same password); both sign in
    with the user name (stored as <name>@judges.local, a reserved address).
    Runs at container start; without the variables any judge account is
    suspended and signed out. */
@@ -16,22 +17,28 @@ export const JUDGE_DOMAIN = 'judges.local';
 export async function ensureJudge() {
   const state = await getDbState();
   const db = state.db;
-  const user = (process.env.AMAZOO_JUDGE_USER ?? '').trim().toLowerCase();
   const password = process.env.AMAZOO_JUDGE_PASSWORD ?? '';
+  const specs = [
+    { user: process.env.AMAZOO_JUDGE_USER, role: 'SUPER_ADMIN', name: 'Giám khảo · Amazoo' },
+    // A shopper account: buy, pay with Stripe test cards, link NoosID.
+    { user: process.env.AMAZOO_JUDGE_SHOPPER_USER, role: 'CUSTOMER', name: 'Giám khảo · Người mua' },
+  ];
   const wanted: string[] = [];
-  if (user && password && /^[a-z0-9._-]{3,60}$/.test(user)) {
+  for (const spec of specs) {
+    const user = (spec.user ?? '').trim().toLowerCase();
+    if (!user || !password || !/^[a-z0-9._-]{3,60}$/.test(user)) continue;
     const email = `${user}@${JUDGE_DOMAIN}`;
     wanted.push(email);
     let [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
     if (!u) {
       [u] = await db
         .insert(users)
-        .values({ email, name: 'Giám khảo · Amazoo', passwordHash: await hashPassword(password), status: 'ACTIVE', emailVerifiedAt: new Date(), preferences: { currency: 'USD' } })
+        .values({ email, name: spec.name, phone: spec.role === 'CUSTOMER' ? '+84 900 000 777' : null, passwordHash: await hashPassword(password), status: 'ACTIVE', emailVerifiedAt: new Date(), preferences: { deliveryLocation: 'Ho Chi Minh City, District 1', currency: 'USD' } })
         .returning();
     } else if (u.status !== 'ACTIVE' || !(await verifyPassword(password, u.passwordHash))) {
       await db.update(users).set({ passwordHash: await hashPassword(password), status: 'ACTIVE' }).where(eq(users.id, u.id));
     }
-    const [role] = await db.select().from(roles).where(eq(roles.code, 'SUPER_ADMIN')).limit(1);
+    const [role] = await db.select().from(roles).where(eq(roles.code, spec.role)).limit(1);
     if (role) await db.insert(userRoles).values({ userId: u.id, roleId: role.id }).onConflictDoNothing();
   }
   const stale = await db
@@ -40,7 +47,7 @@ export async function ensureJudge() {
     .where(and(like(users.email, `%@${JUDGE_DOMAIN}`), wanted.length ? notInArray(users.email, wanted) : undefined))
     .returning();
   for (const s of stale) await db.delete(sessions).where(eq(sessions.userId, s.id));
-  console.log(`[amazoo] judge account ${wanted.length ? 'ready' : 'off'}`);
+  console.log(`[amazoo] judge accounts ready: ${wanted.length}`);
 }
 
 if (require.main === module) {
