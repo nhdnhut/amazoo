@@ -156,7 +156,8 @@ export const noosguard = {
   createSession: (
     input: {
       orderRef: string;
-      paymentRef: string;
+      /** Omitted for Stripe: the Stripe payment id is attached after the charge. */
+      paymentRef?: string;
       amountCents: number;
       currency: string;
       customerRef: string;
@@ -194,6 +195,9 @@ export const noosguard = {
   unlink: (customerRef: string) => call<{ unlinked: boolean }>('POST', '/devices/unlink', { customerRef }),
   decide: (sessionId: string, action: 'approve' | 'deny', signature: string) =>
     call<NoosGuardSession>('POST', `/sessions/${encodeURIComponent(sessionId)}/decide`, { action, signature }, `decide:${sessionId}:${action}`),
+  /** Links the card processor's payment id (Stripe pi_…) so disputes find the session. */
+  attachPayment: (sessionId: string, paymentRef: string) =>
+    call<{ ok: boolean }>('POST', `/sessions/${encodeURIComponent(sessionId)}/payment`, { paymentRef }, `payment:${sessionId}:${paymentRef}`),
   /** Telemetry for NoosAI windows. Never blocks or fails checkout. */
   reportEvent: async (event: {
     outcome: 'approved' | 'declined' | 'gateway_error';
@@ -201,6 +205,7 @@ export const noosguard = {
     deviceRef?: string;
     checkoutEndpoint?: string;
     cardBin?: string;
+    cardLast4?: string;
     signed?: boolean;
     amountCents?: number;
   }) => {
@@ -217,13 +222,13 @@ export const noosguard = {
 export function verifyNoosGuardWebhook(rawBody: string, header: string | null, toleranceSeconds = 300): boolean {
   const secret = config().webhookSecret;
   if (!secret || !header) return false;
-  const parts = Object.fromEntries(header.split(',').map((p) => p.trim().split('=') as [string, string]));
-  const t = Number(parts.t);
-  const v1 = parts.v1 ?? '';
-  if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - t) > toleranceSeconds) return false;
-  const expected = crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');
-  if (!/^[0-9a-f]{64}$/i.test(v1)) return false;
-  return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(v1, 'hex'));
+  const pairs = header.split(',').map((p) => p.trim().split('=') as [string, string]);
+  const t = Number(pairs.find(([k]) => k === 't')?.[1]);
+  // During a secret rotation NoosGuard sends one v1 per valid secret: any match is enough.
+  const sigs = pairs.filter(([k, v]) => k === 'v1' && /^[0-9a-f]{64}$/i.test(v ?? '')).map(([, v]) => v);
+  if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - t) > toleranceSeconds || !sigs.length) return false;
+  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex'), 'hex');
+  return sigs.some((v) => crypto.timingSafeEqual(expected, Buffer.from(v, 'hex')));
 }
 
 /** Per-card fingerprint for velocity checks. Built from BIN + last4 only; the

@@ -20,7 +20,7 @@ export async function POST(
     const { id } = await context.params;
     const body = await req.json();
     const parsed = schema.safeParse(body);
-    if (!parsed.success) throw new ValidationError(parsed.error.errors[0]?.message || 'Note is required.');
+    if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message || 'Note is required.');
 
     const db = await getDb();
     const payment = await reconcileBankTransfer(

@@ -244,7 +244,7 @@ export default function AdminRiskPage() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Payments checked" value={t.sessions.toLocaleString()} />
+        <Kpi label="Payments checked" value={t.sessions.toLocaleString('en-US')} />
         <Kpi label="Waiting for your review" value={t.pending_review} tone={t.pending_review ? 'text-amber-600' : 'text-slate-950'} />
         <Kpi
           label="Value stopped (held or denied)"

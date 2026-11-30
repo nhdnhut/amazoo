@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.errors[0]?.message || 'Please complete all fields.');
+      throw new ValidationError(parsed.error.issues[0]?.message || 'Please complete all fields.');
     }
     const db = await getDb();
     const [inquiry] = await db

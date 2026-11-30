@@ -296,6 +296,25 @@ function CheckoutSuccessInner() {
       )}
 
       {/* Sandbox Card Gateway Redirect Panel */}
+      {payment && payment.providerCode === 'STRIPE' && payment.status !== 'PAID' && !payment.status.includes('REFUND') && payment.status !== 'FAILED' && payment.checkoutUrl && (
+        <div className="rounded-2xl border border-sky-300 bg-sky-50 p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-950">Complete your card payment</h2>
+              <p className="mt-1 text-xs text-slate-700">
+                Pay with Visa or Mastercard on Stripe&apos;s secure page. If your order is being reviewed, this link works as soon as it is approved.
+              </p>
+            </div>
+            <Link
+              href={`${payment.checkoutUrl}?orderId=${encodeURIComponent(order.id)}${token ? `&token=${encodeURIComponent(token)}` : ''}`}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+            >
+              Pay by card <ExternalLink className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      )}
+
       {payment && payment.providerCode === 'CARD' && payment.environmentMode === 'SANDBOX' && payment.status !== 'PAID' && payment.checkoutUrl && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-4">

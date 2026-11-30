@@ -37,6 +37,8 @@ export interface InitiatePaymentResult {
 
 export interface NormalizedWebhookEvent {
   verified: boolean;
+  /** Verified but not about an Amazoo payment (another app on the same account, or an event Amazoo does not act on). */
+  ignore?: boolean;
   reason?: string;
   providerEventId: string;
   providerTransactionRef: string;

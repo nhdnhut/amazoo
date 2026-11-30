@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     const parsed = placeOrderSchema.safeParse(body);
     if (!parsed.success) {
       throw new ValidationError(
-        parsed.error.errors[0]?.message || 'Please complete all required checkout fields.',
+        parsed.error.issues[0]?.message || 'Please complete all required checkout fields.',
         parsed.error.flatten()
       );
     }

@@ -6,6 +6,7 @@ import { CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { StatusPill } from '@/components/ui/status-pill';
 import { useStore } from '@/components/providers/store-provider';
+import { StripeReconciliation } from '@/components/admin/stripe-reconciliation';
 
 interface PaymentRow {
   id: string;
@@ -117,6 +118,8 @@ export default function AdminPaymentsPage() {
           <option value="REFUNDED">Refunded</option>
         </select>
       </div>
+
+      <StripeReconciliation />
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">

@@ -42,7 +42,7 @@ const HERO_SLIDES = [
     badge: 'WORKSTATION SERIES',
     title: 'High-Output Laptops & OLED Displays',
     subtitle:
-      'Checkout seamlessly with Visa, Mastercard, Napas cards or instant PayQR transfer.',
+      'Pay by card on Stripe’s secure page; NoosGuard confirms the order on your own device first.',
     ctaLabel: 'Explore Computers',
     ctaHref: '/categories/computers-accessories',
     bannerImg: '/images/banners/hero-3.jpg',

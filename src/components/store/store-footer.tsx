@@ -114,7 +114,7 @@ export function StoreFooter({ appMode }: { appMode: string }) {
             <li className="pt-1">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Mode: {appMode}
+                {appMode === 'PRODUCTION' ? 'Live payments' : 'Stripe test mode · no card is charged'}
               </span>
             </li>
           </ul>
@@ -122,8 +122,7 @@ export function StoreFooter({ appMode }: { appMode: string }) {
       </div>
 
       <div className="border-t border-slate-800 py-5 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} Amazoo Commerce Platform. Real PostgreSQL inventory, orders,
-        Visa/Mastercard/Napas & PayQR checkout.
+        © {new Date().getFullYear()} Amazoo. Card payments by Stripe, every order checked by NoosGuard.
       </div>
     </footer>
   );

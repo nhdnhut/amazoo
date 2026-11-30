@@ -7,7 +7,7 @@ import { createAdminProduct, listCatalogProducts } from '@/server/services/catal
 
 const variantSchema = z.object({
   name: z.string().trim().min(1),
-  options: z.record(z.string()).default({}),
+  options: z.record(z.string(), z.string()).default({}),
   priceCents: z.number().int().min(1),
   compareAtPriceCents: z.number().int().nullable().optional(),
   skuCode: z.string().trim().min(2).max(100),
@@ -23,7 +23,7 @@ const createSchema = z.object({
   brandId: z.string().uuid(),
   shortDescription: z.string().max(500).optional(),
   description: z.string().min(5),
-  specifications: z.record(z.string()).default({}),
+  specifications: z.record(z.string(), z.string()).default({}),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
   isFeatured: z.boolean().optional(),
   isDeal: z.boolean().optional(),
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid product payload.', parsed.error.flatten());
+      throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid product payload.', parsed.error.flatten());
     }
 
     const db = await getDb();

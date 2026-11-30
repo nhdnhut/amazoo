@@ -79,7 +79,7 @@ export function useNoosGuard() {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const active = useRef(false);
 
-  const protect = useCallback(async (paymentId: string, cardDigits: string): Promise<ProtectResult> => {
+  const protect = useCallback(async (paymentId: string, cardDigits?: string): Promise<ProtectResult> => {
     if (active.current) throw new NgClientError('busy', 'A verification is already running.');
     active.current = true;
     setFlow({ ...INITIAL, pulse: 'run' });

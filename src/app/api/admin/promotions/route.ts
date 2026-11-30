@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     await requirePermission('promotions:manage');
     const body = await req.json();
     const parsed = schema.safeParse(body);
-    if (!parsed.success) throw new ValidationError(parsed.error.errors[0]?.message || 'Invalid promotion payload.');
+    if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid promotion payload.');
 
     const db = await getDb();
     const promotion = await createPromotion(db, {

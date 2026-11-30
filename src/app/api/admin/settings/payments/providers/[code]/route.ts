@@ -11,8 +11,8 @@ const schema = z.object({
   mode: z.enum(['UNCONFIGURED', 'DEVELOPMENT_MOCK', 'SANDBOX', 'PRODUCTION']).optional(),
   instructions: z.string().max(1000).nullable().optional(),
   supportedCurrencies: z.array(z.string()).optional(),
-  publicConfig: z.record(z.unknown()).optional(),
-  secretConfig: z.record(z.string()).optional(),
+  publicConfig: z.record(z.string(), z.unknown()).optional(),
+  secretConfig: z.record(z.string(), z.string()).optional(),
 });
 
 export async function PUT(

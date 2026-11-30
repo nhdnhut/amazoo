@@ -50,6 +50,20 @@ export function deviceRef(): string {
   }
 }
 
+let reported = false;
+/** Tells NoosGuard where this device is (country/city from Cloudflare's edge,
+    never page contents), so the payment carries the shopper's location. */
+export function reportDevice() {
+  if (reported || !NOOSGUARD_PUBLIC_URL || !NOOSGUARD_PK) return;
+  reported = true;
+  fetch(`${NOOSGUARD_PUBLIC_URL}/v1/shield/device?pk=${encodeURIComponent(NOOSGUARD_PK)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({ deviceRef: deviceRef() }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 export async function waitForNoosID(timeoutMs = 6000): Promise<NoosIdSdk> {
   const start = Date.now();
   while (!window.NoosID) {
@@ -66,12 +80,12 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-export function openSession(paymentId: string, cardDigits: string) {
+/** cardDigits only for the card-form flow; Stripe payments open the session without card data. */
+export function openSession(paymentId: string, cardDigits?: string) {
   return post<NgSession>('/api/noosguard/session', {
     paymentId,
     attemptId: crypto.randomUUID(),
-    cardBin: cardDigits.slice(0, 6),
-    cardLast4: cardDigits.slice(-4),
+    ...(cardDigits ? { cardBin: cardDigits.slice(0, 6), cardLast4: cardDigits.slice(-4) } : {}),
     deviceRef: deviceRef(),
   });
 }
