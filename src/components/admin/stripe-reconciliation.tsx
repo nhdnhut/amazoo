@@ -46,10 +46,10 @@ export function StripeReconciliation() {
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-lg font-bold text-slate-950">Stripe reconciliation</h2>
           <p className="text-xs text-slate-500">
-            Every Stripe charge of the last 14 days next to Amazoo&apos;s record. {data.mode === 'live' ? 'LIVE keys: real money.' : 'Test keys: no real money.'} Webhook: <code>{data.webhookUrl}</code>
+            Every Stripe charge of the last 14 days next to Amazoo&apos;s record. {data.mode === 'live' ? 'LIVE keys: real money.' : 'Test keys: no real money.'} Webhook: <code className="break-all">{data.webhookUrl}</code>
           </p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${issues ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>

@@ -37,7 +37,7 @@ export default async function AccountLayout({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <aside className="lg:col-span-3">
+        <aside className="min-w-0 lg:col-span-3">
           <nav
             aria-label="Account navigation"
             className="flex flex-row gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:flex-col"
@@ -58,7 +58,7 @@ export default async function AccountLayout({
           </nav>
         </aside>
 
-        <div className="lg:col-span-9">{children}</div>
+        <div className="min-w-0 lg:col-span-9">{children}</div>
       </div>
     </div>
   );

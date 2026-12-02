@@ -101,10 +101,10 @@ export default function AccountSecurityPage() {
         <div className="mt-4 divide-y divide-slate-100">
           {sessions.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-4 py-3 text-xs">
-              <div className="flex items-start gap-3">
-                <Monitor className="mt-0.5 h-4 w-4 text-slate-500" />
-                <div>
-                  <p className="font-semibold text-slate-900">
+              <div className="flex min-w-0 items-start gap-3">
+                <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                <div className="min-w-0">
+                  <p className="break-all font-semibold text-slate-900">
                     {s.ipAddress || 'Local'} {s.isCurrent ? '(Current Session)' : ''}
                   </p>
                   <p className="max-w-md truncate text-slate-500">{s.userAgent}</p>
